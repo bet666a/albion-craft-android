@@ -49,7 +49,10 @@ class MainActivity : Activity() {
                 val q = if (rawQuery.isBlank()) "random" else rawQuery.take(180)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
                 // Load NudeVista in the in-app WebView and render its media results in the app.
-                val url = if (adultSearch) {
+                val url = if (adultSearch && sourceDomain.equals("nudevista.com", ignoreCase = true)) {
+                    val section = if (mediaType == "video") "t" else "p"
+                    "https://www.nudevista.com/?q=$encoded&s=$section"
+                } else if (adultSearch) {
                     val siteQuery = if (sourceDomain.isNotBlank()) "$q site:$sourceDomain" else q
                     val searchEncoded = java.net.URLEncoder.encode(
                         if (mediaType == "gif") "$siteQuery animated gif" else siteQuery,
