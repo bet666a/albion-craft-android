@@ -4,6 +4,10 @@ import android.app.Activity
 import android.os.Handler
 import android.os.Looper
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.Button
+import android.view.Gravity
+import android.view.View
 import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
@@ -974,6 +978,7 @@ class MainActivity : Activity() {
             nav.querySelector('#albionCraftTab').onclick = () => showPage('craft');
             nav.querySelector('#albionPvpTab').onclick = () => showPage('pvp');
             nav.querySelector('#albionImageTab').onclick = () => showPage('image');
+            window.__albionShowPage = showPage;
             showPage('craft');
             const $ = id => root.querySelector('#' + id);
             const gameHosts = {
@@ -1119,6 +1124,43 @@ class MainActivity : Activity() {
         })();
     """.trimIndent()
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun createNativeNavigation(): LinearLayout {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            setBackgroundColor(android.graphics.Color.rgb(17, 28, 47))
+            elevation = dp(12).toFloat()
+        }
+        fun addTab(label: String, page: String, active: Boolean = false) {
+            val button = Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 13f
+                setTextColor(if (active) android.graphics.Color.rgb(23, 32, 51) else android.graphics.Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    if (active) android.graphics.Color.rgb(217, 173, 85) else android.graphics.Color.rgb(38, 54, 79)
+                )
+                minHeight = dp(46)
+                minimumHeight = dp(46)
+                setOnClickListener {
+                    if (::webView.isInitialized) {
+                        webView.evaluateJavascript("window.__albionShowPage && window.__albionShowPage('$page')", null)
+                    }
+                }
+            }
+            bar.addView(button, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
+                setMargins(dp(4), 0, dp(4), 0)
+            })
+        }
+        addTab("Калькулятор", "craft", true)
+        addTab("Киллборд", "pvp")
+        addTab("Картинка", "image")
+        return bar
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -1211,6 +1253,9 @@ class MainActivity : Activity() {
         ))
         container.addView(webView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ).apply { bottomMargin = dp(66) })
+        container.addView(createNativeNavigation(), FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, dp(66), Gravity.BOTTOM
         ))
         setContentView(container)
         webView.addJavascriptInterface(AlbionBridge(), "AlbionBridge")
