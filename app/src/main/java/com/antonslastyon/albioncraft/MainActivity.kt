@@ -165,7 +165,7 @@ class MainActivity : Activity() {
                 if (resolvedTags.size != selectedFilters.size) throw IllegalStateException("Some selected filters could not be applied exactly.")
                 val searchText = resolvedTags.joinToString("+")
                 val encoded = java.net.URLEncoder.encode(searchText, "UTF-8")
-                val result = getJson("https://api.redgifs.com/v2/gifs/search?type=g&order=trending&count=40&page=1&tags=" + encoded", token)
+                val result = getJson("https://api.redgifs.com/v2/gifs/search?type=g&order=trending&count=40&page=1&tags=" + encoded, token)
                 val gifs = result.optJSONArray("gifs") ?: org.json.JSONArray()
                 val urls = org.json.JSONArray()
                 val seen = hashSetOf<String>()
