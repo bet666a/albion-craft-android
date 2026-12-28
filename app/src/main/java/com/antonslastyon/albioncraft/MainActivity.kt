@@ -1253,6 +1253,14 @@ class MainActivity : Activity() {
                             window.__albionPendingPage=$safePage;
                             if (typeof window.__albionShowPage === 'function') {
                                 window.__albionShowPage($safePage);
+                            } else if ($safePage === '"image"') {
+                                const imagePage = document.getElementById('albionRandomImagePage');
+                                if (imagePage) {
+                                    document.querySelectorAll('body > *').forEach(el => {
+                                        if (el !== imagePage && el.id !== 'albionTopTabs' && el.id !== 'albionNativeNavigation') el.style.display = 'none';
+                                    });
+                                    imagePage.style.display = 'block';
+                                }
                             }
                         """.trimIndent(), null)
                     }
