@@ -862,7 +862,8 @@ class MainActivity : Activity() {
             imageLevel.oninput=()=>{
               const n=Number(imageLevel.value);
               if(n>=1&&!adultAllowed){
-                imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;
+                imageLevel.value='0';imageLevelText.textContent=imageThemes[0].name;
+                adultControls.style.display='none';torControls.style.display='none';
                 imageStatus.textContent='Для уровней 18+ и Tor подтверди возраст.';adultModal.style.display='flex';ageCheck.checked=true;return;
               }
               imageLevelText.textContent=imageThemes[n].name;
