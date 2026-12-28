@@ -1416,10 +1416,10 @@ class MainActivity : Activity() {
                                       const query=prompt;
                                       const requestId=(window.__adultReq=(window.__adultReq||0)+1);
                                       const result=$('adultFallbackResult');
-                                      clearMedia(); mediaCandidates=[]; mediaIndex=0;
                                       const video=$('adultVideoResult');
                                       let mediaCandidates=[], mediaIndex=0, mediaTimer=null;
                                       const clearMedia=()=>{clearTimeout(mediaTimer);result.onload=null;result.onerror=null;video.onerror=null;video.onloadeddata=null;result.style.display='none';video.style.display='none';result.removeAttribute('src');video.pause();video.removeAttribute('src');video.load();};
+                                      clearMedia(); mediaCandidates=[]; mediaIndex=0;
                                       const tryNextMedia=()=>{
                                         clearTimeout(mediaTimer);
                                         if(mediaIndex>=mediaCandidates.length){$('adultStatus').textContent='Ссылки найдены, но не загрузились. Нажми «дрочить!» для нового поиска.';return;}
