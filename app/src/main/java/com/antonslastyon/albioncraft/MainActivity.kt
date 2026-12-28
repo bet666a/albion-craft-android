@@ -521,7 +521,7 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span></div><div id="albionRandomStatus" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Обновить».</div><img id="albionRandomImage" alt="Случайное изображение" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">На максимуме — художественный хоррор и мрачные образы, без реальных сцен жестокости.</div></section>';
+            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Обновить».</div><img id="albionRandomImage" alt="Случайное изображение" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">Максимум — взрослый мрачный арт, хоррор и провокационные художественные образы; без откровенной порнографии и реальных сцен насилия.</div></section>';
             document.body.appendChild(imagePage);
             const imageButton=imagePage.querySelector('#albionRandomRefresh');
             const imageEl=imagePage.querySelector('#albionRandomImage');
@@ -529,27 +529,48 @@ class MainActivity : Activity() {
             const imageLevel=imagePage.querySelector('#albionImageLevel');
             const imageLevelText=imagePage.querySelector('#albionImageLevelText');
             const imageThemes=[
-              {name:'Лайт',tags:'nature,animals,landscape'},
-              {name:'Необычное',tags:'surreal,abstract,dream'},
-              {name:'Мрачное',tags:'darkart, gothic, abandoned'},
-              {name:'Хоррор',tags:'horror, creepy, monster'},
-              {name:'Экстрим',tags:'darkfantasy, horror, nightmare, creature'}
+              {name:'Лайт',seed:'nature'},
+              {name:'Мрачное',seed:'dark'},
+              {name:'Хоррор',seed:'horror'},
+              {name:'Экстрим',seed:'nightmare'},
+              {name:'18+ арт',seed:'adult-art'}
             ];
             imageLevel.oninput=()=>{imageLevelText.textContent=imageThemes[Number(imageLevel.value)].name;};
-            let imageRequest=0;
+            let imageRequest=0, imageTimer=null;
             imageButton.onclick=()=>{
               const request=++imageRequest;
               const theme=imageThemes[Number(imageLevel.value)]||imageThemes[0];
-              imageStatus.textContent='Загружаю: '+theme.name+'…';
+              const seed=theme.seed+'-'+Date.now()+'-'+Math.floor(Math.random()*1e9);
+              const sources=[
+                'https://picsum.photos/seed/'+encodeURIComponent(seed)+'/1200/1600',
+                'https://picsum.photos/1200/1600?random='+Date.now(),
+                'https://placehold.co/1200x1600/101827/eef3ff?text=Image+service+unavailable'
+              ];
+              let sourceIndex=0;
+              imageStatus.textContent='Загружаю изображение: '+theme.name+'…';
               imageEl.style.display='none';
-              imageEl.onload=()=>{if(request!==imageRequest)return;imageEl.style.display='block';imageStatus.textContent='Изображение загружено · '+theme.name;};
-              imageEl.onerror=()=>{
+              if(imageTimer)clearTimeout(imageTimer);
+              const loadNext=()=>{
                 if(request!==imageRequest)return;
-                imageStatus.textContent='Источник изображений не ответил. Пробую резервный источник…';
-                imageEl.onerror=()=>{if(request===imageRequest)imageStatus.textContent='Не удалось загрузить изображение. Проверь интернет и нажми «Обновить» ещё раз.';};
-                imageEl.src='https://picsum.photos/seed/albion-'+Date.now()+'/1200/1600';
+                if(sourceIndex>=sources.length){imageStatus.textContent='Не удалось загрузить картинку. Проверь интернет и повтори попытку.';return;}
+                const src=sources[sourceIndex++];
+                imageStatus.textContent='Подключаю источник '+sourceIndex+' из '+sources.length+'…';
+                let settled=false;
+                if(imageTimer)clearTimeout(imageTimer);
+                imageTimer=setTimeout(()=>{if(!settled){settled=true;loadNext();}},12000);
+                imageEl.onload=()=>{
+                  if(request!==imageRequest||settled)return;
+                  settled=true;clearTimeout(imageTimer);
+                  imageEl.style.display='block';
+                  imageStatus.textContent='Изображение загружено · '+theme.name;
+                };
+                imageEl.onerror=()=>{
+                  if(request!==imageRequest||settled)return;
+                  settled=true;clearTimeout(imageTimer);loadNext();
+                };
+                imageEl.src=src;
               };
-              imageEl.src='https://loremflickr.com/1200/1600/'+encodeURIComponent(theme.tags)+'?lock='+Date.now();
+              loadNext();
             };
             const showPage = page => {
               originalChildren.forEach(el => el.style.display = page === 'craft' ? '' : 'none');
