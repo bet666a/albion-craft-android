@@ -1194,7 +1194,8 @@ class MainActivity : Activity() {
             'realistic style, {x}','amateur aesthetic, {x}','editorial style, {x}','cinematic look, {x}','high detail, {x}',
             'candid scene, {x}','glamour style, {x}','tasteful portrait, {x}','studio look, {x}','soft lighting, {x}',
             'natural lighting, {x}','close-up detail, {x}','full-body framing, {x}','classic aesthetic, {x}','modern aesthetic, {x}',
-            'photorealistic, {x}','authentic appearance, {x}','elegant styling, {x}','casual styling, {x}','premium production, {x}'
+            'photorealistic, {x}','authentic appearance, {x}','elegant styling, {x}','casual styling, {x}','premium production, {x}',
+            'natural candid look, {x}','cinematic composition, {x}','soft-focus aesthetic, {x}','high-resolution detail, {x}','professional adult photoshoot, {x}'
           ];
           function dictionary(list){
             const out=[];
