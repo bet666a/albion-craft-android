@@ -18,9 +18,18 @@ class MainActivity : Activity() {
           const byId = id => document.getElementById(id);
           const itemSelect = byId('item');
           const categorySelect = byId('category');
+          const enchantData = window.albionEnchantedRecipes || {};
           if (!itemSelect || !categorySelect) return;
 
-          // Tier filter for the food and potion recipes currently included in the catalog.
+          const extraMaterialNames = {
+            T1_FISHSAUCE_LEVEL1: { ru: 'Базовый рыбный соус', en: 'Basic Fish Sauce' },
+            T1_FISHSAUCE_LEVEL2: { ru: 'Изысканный рыбный соус', en: 'Fancy Fish Sauce' },
+            T1_FISHSAUCE_LEVEL3: { ru: 'Особый рыбный соус', en: 'Special Fish Sauce' },
+            T1_ALCHEMY_EXTRACT_LEVEL1: { ru: 'Базовый арканический экстракт', en: 'Basic Arcane Extract' },
+            T1_ALCHEMY_EXTRACT_LEVEL2: { ru: 'Улучшенный арканический экстракт', en: 'Refined Arcane Extract' },
+            T1_ALCHEMY_EXTRACT_LEVEL3: { ru: 'Чистый арканический экстракт', en: 'Pure Arcane Extract' }
+          };
+
           const itemField = itemSelect.closest('.field');
           const tierField = document.createElement('div');
           tierField.className = 'field';
@@ -29,27 +38,51 @@ class MainActivity : Activity() {
 
           const enchantField = document.createElement('div');
           enchantField.className = 'field';
-          enchantField.innerHTML = '<label id="enchantLabel">Зачарование</label><select id="enchantment" disabled><option value="0">@0 — не применяется</option><option value="1">@1</option><option value="2">@2</option><option value="3">@3</option></select><div class="muted" id="enchantHint" style="margin-top:5px">Еда и зелья не имеют уровней зачарования.</div>';
+          enchantField.innerHTML = '<label id="enchantLabel">Зачарование</label><select id="enchantment"></select>';
           tierField.after(enchantField);
 
           const tier = byId('tier');
+          const enchantment = byId('enchantment');
           let catalog = [];
           let filterBusy = false;
+          let requestTimer = null;
+
+          function isRussian() {
+            return byId('langBtn') && byId('langBtn').textContent.trim() === 'EN';
+          }
 
           function labels() {
-            const ru = byId('langBtn') && byId('langBtn').textContent.trim() === 'EN';
-            byId('tierLabel').textContent = ru ? 'Тир' : 'Tier';
-            byId('enchantLabel').textContent = ru ? 'Зачарование' : 'Enchantment';
-            byId('enchantHint').textContent = ru
-              ? 'Еда и зелья не имеют уровней зачарования.'
-              : 'Food and potions do not have enchantment levels.';
-            const first = tier.options[0];
-            first.textContent = ru ? 'Все тиры' : 'All tiers';
+            byId('tierLabel').textContent = isRussian() ? 'Тир' : 'Tier';
+            byId('enchantLabel').textContent = isRussian() ? 'Зачарование' : 'Enchantment';
+            tier.options[0].textContent = isRussian() ? 'Все тиры' : 'All tiers';
+          }
+
+          function populateEnchantments() {
+            const base = current();
+            const records = enchantData[base.id] || {};
+            const levels = Object.keys(records).map(Number).filter(n => n >= 1 && n <= 3).sort();
+            const previous = enchantment.value || localStorage.getItem('albionEnchantment') || '0';
+            enchantment.innerHTML = '';
+            const zero = document.createElement('option');
+            zero.value = '0';
+            zero.textContent = '.0';
+            enchantment.appendChild(zero);
+            levels.forEach(level => {
+              const option = document.createElement('option');
+              option.value = String(level);
+              option.textContent = '.' + level;
+              enchantment.appendChild(option);
+            });
+            enchantment.disabled = levels.length === 0;
+            enchantment.value = levels.includes(Number(previous)) ? String(previous) : '0';
+            localStorage.setItem('albionEnchantment', enchantment.value);
+            return levels;
           }
 
           function captureCatalog() {
             catalog = Array.from(itemSelect.options).map(o => ({ value: o.value, text: o.textContent }));
             applyTier();
+            populateEnchantments();
           }
 
           function applyTier() {
@@ -68,14 +101,12 @@ class MainActivity : Activity() {
               itemSelect.appendChild(option);
             });
             itemSelect.disabled = filtered.length === 0;
-            if (filtered.length) {
-              itemSelect.value = filtered.some(o => o.value === previous) ? previous : filtered[0].value;
-            }
+            if (filtered.length) itemSelect.value = filtered.some(o => o.value === previous) ? previous : filtered[0].value;
             localStorage.setItem('albionTierFilter', wanted);
             filterBusy = false;
-            if (itemSelect.value !== previous || filtered.length) {
-              itemSelect.dispatchEvent(new Event('change', { bubbles: true }));
-            }
+            if (itemSelect.value !== previous) itemSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            populateEnchantments();
+            if (typeof render === 'function') render();
           }
 
           const savedTier = localStorage.getItem('albionTierFilter') || 'all';
@@ -84,18 +115,51 @@ class MainActivity : Activity() {
           tier.addEventListener('change', applyTier);
           categorySelect.addEventListener('change', captureCatalog);
           itemSelect.addEventListener('change', function () {
+            populateEnchantments();
             const match = itemSelect.value.match(/^T([2-8])_/);
             if (match && tier.value !== 'all' && tier.value !== match[1]) {
               tier.value = match[1];
               localStorage.setItem('albionTierFilter', tier.value);
             }
           });
+          enchantment.addEventListener('change', function () {
+            localStorage.setItem('albionEnchantment', enchantment.value);
+            render();
+            scheduleRefresh();
+          });
           if (byId('langBtn')) byId('langBtn').addEventListener('click', function () {
             window.setTimeout(labels, 50);
           });
           labels();
 
-          // Make all product and ingredient icons lazy-loaded, with a graceful fallback.
+          function selectedRecipe() {
+            const base = current();
+            const level = Number(enchantment.value || 0);
+            if (!level) return base;
+            const recipe = enchantData[base.id] && enchantData[base.id][String(level)];
+            if (!recipe) return base;
+            const ingredients = recipe.ingredients.map(material => {
+              const original = base.ingredients.find(i => i.id === material.id);
+              const extra = extraMaterialNames[material.id] || {};
+              return {
+                id: material.id,
+                ru: original ? original.ru : (extra.ru || material.id),
+                en: original ? original.en : (extra.en || material.id),
+                qty: material.qty,
+                returnable: material.returnable !== false
+              };
+            });
+            return {
+              ...base,
+              id: base.id + '@' + level,
+              yield: recipe.yield || base.yield,
+              focus: recipe.focus || 0,
+              ingredients: ingredients,
+              enchantment: level
+            };
+          }
+
+          // Update all item images from the official Albion render service.
           function prepareImages(root) {
             (root || document).querySelectorAll('img').forEach(img => {
               if (img.dataset.albionPrepared) return;
@@ -104,10 +168,10 @@ class MainActivity : Activity() {
               img.referrerPolicy = 'no-referrer';
               img.onerror = function () {
                 this.onerror = null;
-                const itemId = this.closest('.ingredient') && this.closest('.ingredient').querySelector('small')
-                  ? this.closest('.ingredient').querySelector('small').textContent.split(' ')[0]
-                  : '';
-                if (itemId && this.src.indexOf('/' + itemId + '.png') === -1) {
+                const row = this.closest('.ingredient');
+                const itemId = row && row.querySelector('small')
+                  ? row.querySelector('small').textContent.split(' ')[0] : '';
+                if (itemId && !this.src.includes('/' + itemId + '.png')) {
                   this.src = 'https://render.albiononline.com/v1/item/' + itemId + '.png?size=64';
                 } else {
                   this.style.visibility = 'hidden';
@@ -120,12 +184,84 @@ class MainActivity : Activity() {
             if (node.nodeType === 1) prepareImages(node);
           }))).observe(document.body, { childList: true, subtree: true });
 
-          // AODP market refresh: clear obsolete rows for the queried city/item pairs,
-          // persist successful observations, and expose missing/stale quote diagnostics.
-          const refreshButton = byId('refresh');
-          const status = byId('apiStatus');
-          const stamp = byId('priceStamp');
-          let requestTimer = null;
+          // Replace display/calculation with exact enchanted recipes from the game item data.
+          render = function () {
+            const r = selectedRecipe();
+            if (!r) return;
+            const n = Math.max(1, Math.floor(+byId('cycles').value || 1));
+            const level = Number(enchantment.value || 0);
+            byId('productImg').src = 'https://render.albiononline.com/v1/item/' + r.id + '.png?size=128';
+            byId('productName').textContent = (isRussian() ? r.ru : r.en) + (level ? ' .' + level : '');
+            byId('productMeta').textContent = r.id + ' · T' + (r.tier || '?') + (level ? '.' + level : '.0');
+            byId('productYield').textContent = (isRussian() ? 'Выход за цикл' : 'Output per cycle') + ': '
+              + r.yield + ' · ' + (isRussian() ? 'Всего' : 'Total') + ': ' + n * r.yield;
+            const rows = r.ingredients.map(i => {
+              const q = i.qty * n;
+              const p = quote(i.id, byId('buyCity').value);
+              const unit = byId('buyMode').value === 'instant' ? p.sell_price_min : p.buy_price_max;
+              const dateKey = byId('buyMode').value === 'instant' ? 'sell_price_min_date' : 'buy_price_max_date';
+              const date = p[dateKey];
+              const priceDate = date && validDate(date) ? validDate(date).toLocaleString() : '—';
+              return '<div class="ingredient"><img src="https://render.albiononline.com/v1/item/' + i.id
+                + '.png?size=64" alt="' + i.en + '"><div><b>' + (isRussian() ? i.ru : i.en)
+                + '</b><small>' + i.id + ' · ' + (isRussian() ? 'цена' : 'price') + ': '
+                + (unit > 0 ? fmt(unit) : '—') + ' · ' + priceDate + '</small></div><div class="qty">'
+                + fmt(q) + '<div class="price">' + (i.returnable ? (isRussian() ? 'возвратный' : 'returnable')
+                : (isRussian() ? 'без возврата' : 'no return')) + '</div></div></div>';
+            }).join('');
+            byId('ingredients').innerHTML = rows || '<div class="status">No recipe data</div>';
+            calculate();
+          };
+
+          calculate = function () {
+            const r = selectedRecipe();
+            if (!r) return;
+            const n = Math.max(1, Math.floor(+byId('cycles').value || 1));
+            const focused = byId('focus').checked;
+            const city = byId('craftCity').value;
+            const royalCities = ['Bridgewatch', 'Caerleon', 'Fort Sterling', 'Lymhurst', 'Martlock', 'Thetford', 'Brecilien'];
+            let bonus = royalCities.includes(city) ? 18 : 0;
+            const food = r.category === 'Еда';
+            if ((food && city === 'Caerleon') || (!food && city === 'Brecilien')) bonus += 15;
+            bonus += (+byId('daily').value || 0) + (+byId('extraBonus').value || 0) + (focused ? 59 : 0);
+            const rrr = bonus / (100 + bonus);
+            let gross = 0, net = 0, missing = [];
+            r.ingredients.forEach(i => {
+              const p = quote(i.id, byId('buyCity').value);
+              const unit = byId('buyMode').value === 'instant' ? p.sell_price_min : p.buy_price_max;
+              const amount = i.qty * n;
+              gross += (unit || 0) * amount;
+              const returned = i.returnable ? amount * rrr : 0;
+              net += Math.max(0, amount - returned) * (unit || 0);
+              if (!(unit > 0)) missing.push(i.id);
+            });
+            const product = quote(r.id, byId('sellCity').value);
+            const sell = byId('saleMode').value === 'order' ? product.sell_price_min : product.buy_price_max;
+            const total = n * r.yield;
+            const grossRevenue = (sell || 0) * total;
+            const tax = byId('premium').value === 'yes' ? 0.04 : 0.08;
+            const orderFee = byId('saleMode').value === 'order' ? 0.025 : 0;
+            const revenue = grossRevenue * (1 - tax - orderFee);
+            const profit = revenue - net;
+            byId('cost').textContent = fmt(gross);
+            byId('netCost').textContent = missing.length ? '—' : fmt(net);
+            byId('revenue').textContent = sell > 0 ? fmt(revenue) : '—';
+            byId('profit').textContent = sell > 0 && !missing.length ? fmt(profit) : '—';
+            byId('profit').className = sell > 0 && profit >= 0 ? 'profit' : 'loss';
+            byId('perCycle').textContent = sell > 0 && !missing.length ? fmt(profit / n) : '—';
+            byId('rrr').textContent = (rrr * 100).toFixed(2) + '%';
+            if (focused) {
+              byId('focusCost').textContent = r.focus
+                ? (isRussian() ? 'Расход фокуса за цикл: ' : 'Focus per cycle: ') + fmt(r.focus)
+                  + (isRussian() ? ' · всего: ' : ' · total: ') + fmt(r.focus * n)
+                : (isRussian() ? 'Расход фокуса не указан в игровых данных.' : 'Focus cost is not available in game data.');
+            } else byId('focusCost').textContent = '';
+            byId('apiStatus').textContent = missing.length
+              ? (isRussian() ? 'Нет котировок для: ' : 'Missing quotes: ') + missing.join(', ')
+              : (isRussian() ? 'Котировки ингредиентов найдены.' : 'Ingredient quotes found.');
+            byId('priceStamp').textContent = Object.keys(prices).length
+              ? (isRussian() ? 'Котировки сохранены' : 'Quotes cached') : '—';
+          };
 
           function validDate(value) {
             if (!value) return null;
@@ -141,7 +277,7 @@ class MainActivity : Activity() {
           }
 
           function currentQuotes() {
-            const recipe = current();
+            const recipe = selectedRecipe();
             if (!recipe) return { missing: [], ages: [] };
             const buyCity = byId('buyCity').value;
             const sellCity = byId('sellCity').value;
@@ -149,53 +285,48 @@ class MainActivity : Activity() {
             const sellField = byId('saleMode').value === 'order' ? 'sell_price_min' : 'buy_price_max';
             const required = recipe.ingredients.map(i => ({ id: i.id, city: buyCity, field: buyField }))
               .concat([{ id: recipe.id, city: sellCity, field: sellField }]);
-            const missing = [];
-            const ages = [];
+            const missing = [], ages = [];
             required.forEach(q => {
               const row = prices[q.id + '|' + q.city];
               if (!selectedPrice(row, q.field)) missing.push(q.id + ' (' + q.city + ')');
               const date = row && validDate(row[q.field + '_date']);
               if (date) ages.push(Date.now() - date.getTime());
             });
-            return { missing: missing, ages: ages };
+            return { missing, ages };
           }
 
           function updateQuoteStatus(prefix) {
             const q = currentQuotes();
             const stale = q.ages.some(age => age > 24 * 60 * 60 * 1000);
             if (q.missing.length) {
-              status.textContent = prefix + ' ' + (byId('langBtn').textContent.trim() === 'EN'
-                ? 'Нет котировок для: ' : 'Missing quotes: ') + q.missing.join(', ');
+              byId('apiStatus').textContent = prefix + ' ' + (isRussian() ? 'Нет котировок для: ' : 'Missing quotes: ') + q.missing.join(', ');
             } else if (stale) {
-              status.textContent = prefix + ' ' + (byId('langBtn').textContent.trim() === 'EN'
-                ? 'Есть котировки старше 24 часов — проверь время наблюдений.'
-                : 'Some quotes are older than 24 hours — check observation times.');
+              byId('apiStatus').textContent = prefix + ' ' + (isRussian() ? 'Есть котировки старше 24 часов.' : 'Some quotes are older than 24 hours.');
             } else {
-              status.textContent = prefix + ' ' + (byId('langBtn').textContent.trim() === 'EN'
-                ? 'Все нужные котировки найдены; время наблюдений не старше 24 часов.'
-                : 'All required quotes found; observations are no older than 24 hours.');
+              byId('apiStatus').textContent = prefix + ' ' + (isRussian() ? 'Все нужные котировки найдены.' : 'All required quotes found.');
             }
-            stamp.textContent = stale
-              ? (byId('langBtn').textContent.trim() === 'EN' ? 'Старые котировки' : 'Stale quotes')
-              : (q.missing.length ? (byId('langBtn').textContent.trim() === 'EN' ? 'Не все цены найдены' : 'Missing quotes')
-                : (q.ages.length ? (byId('langBtn').textContent.trim() === 'EN' ? 'Цены получены' : 'Quotes loaded')
-                  : (byId('langBtn').textContent.trim() === 'EN' ? 'Нет цен' : 'No quotes')));
+            byId('priceStamp').textContent = stale
+              ? (isRussian() ? 'Старые котировки' : 'Stale quotes')
+              : (q.missing.length ? (isRussian() ? 'Не все цены найдены' : 'Missing quotes')
+                : (q.ages.length ? (isRussian() ? 'Цены получены' : 'Quotes loaded')
+                  : (isRussian() ? 'Нет цен' : 'No quotes')));
           }
 
           async function refreshQuotes() {
-            const recipe = current();
+            const recipe = selectedRecipe();
             if (!recipe) return;
             const ids = Array.from(new Set([recipe.id].concat(recipe.ingredients.map(i => i.id))));
             const buyCity = byId('buyCity').value;
             const sellCity = byId('sellCity').value;
             const cities = Array.from(new Set([buyCity, sellCity]));
             const host = byId('server').value;
+            const encodedIds = ids.map(id => encodeURIComponent(id).replace(/%40/gi, '@')).join(',');
             const url = 'https://' + host + '.albion-online-data.com/api/v2/stats/prices/'
-              + ids.map(encodeURIComponent).join(',')
-              + '.json?locations=' + encodeURIComponent(cities.join(',')) + '&qualities=1';
-            const ru = byId('langBtn').textContent.trim() === 'EN';
+              + encodedIds + '.json?locations=' + encodeURIComponent(cities.join(',')) + '&qualities=1';
+            const ru = isRussian();
+            const refreshButton = byId('refresh');
             refreshButton.disabled = true;
-            status.textContent = ru ? 'Запрашиваю котировки AODP…' : 'Requesting AODP market quotes…';
+            byId('apiStatus').textContent = ru ? 'Запрашиваю котировки AODP…' : 'Requesting AODP market quotes…';
             try {
               const response = await fetch(url, { method: 'GET', cache: 'no-store' });
               if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -211,34 +342,39 @@ class MainActivity : Activity() {
               localStorage.setItem('albionPrices', JSON.stringify(prices));
               localStorage.setItem('albionStamp', new Date().toISOString());
               render();
-              const q = currentQuotes();
               const valid = data.filter(row => row && (
                 Number(row.sell_price_min || 0) > 0 || Number(row.buy_price_max || 0) > 0
               )).length;
               const prefix = (ru ? 'AODP ответил: ' : 'AODP response: ')
-                + accepted + ' ' + (ru ? 'строк, рабочих котировок: ' : 'rows, usable quotes: ')
-                + valid + '.';
+                + accepted + ' ' + (ru ? 'строк, рабочих котировок: ' : 'rows, usable quotes: ') + valid + '.';
               updateQuoteStatus(prefix);
             } catch (error) {
-              const message = (ru ? 'Ошибка загрузки AODP: ' : 'AODP request failed: ') + error.message
-                + (ru ? '. Проверь интернет и повтори запрос.' : '. Check the internet connection and retry.');
               render();
-              status.textContent = message;
-              stamp.textContent = ru ? 'Ошибка API' : 'API error';
+              byId('apiStatus').textContent = (ru ? 'Ошибка загрузки AODP: ' : 'AODP request failed: ')
+                + error.message + (ru ? '. Проверь интернет и повтори запрос.' : '. Check internet and retry.');
+              byId('priceStamp').textContent = ru ? 'Ошибка API' : 'API error';
             } finally {
               refreshButton.disabled = false;
             }
           }
 
+          function scheduleRefresh() {
+            window.clearTimeout(requestTimer);
+            requestTimer = window.setTimeout(refreshQuotes, 900);
+          }
+
+          const refreshButton = byId('refresh');
           if (refreshButton) refreshButton.onclick = refreshQuotes;
           ['item', 'server', 'buyCity', 'sellCity', 'buyMode', 'saleMode', 'category'].forEach(id => {
             const el = byId(id);
             if (el) el.addEventListener('change', function () {
-              window.clearTimeout(requestTimer);
-              requestTimer = window.setTimeout(refreshQuotes, 900);
+              scheduleRefresh();
               window.setTimeout(function () { updateQuoteStatus(''); }, 1000);
             });
           });
+          // Select the requested enchantment only when the game-data catalog has a real recipe.
+          populateEnchantments();
+          render();
           window.setTimeout(refreshQuotes, 1200);
         })();
     """.trimIndent()
@@ -254,7 +390,14 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    view?.evaluateJavascript(enhancements, null)
+                    if (view != null && url == "file:///android_asset/index.html") {
+                        try {
+                            val recipeData = assets.open("enchanted-recipes.json").bufferedReader().use { it.readText() }
+                            view.evaluateJavascript("window.albionEnchantedRecipes = $recipeData;\n$enhancements", null)
+                        } catch (error: Exception) {
+                            view.evaluateJavascript(enhancements, null)
+                        }
+                    }
                 }
             }
             webChromeClient = WebChromeClient()
