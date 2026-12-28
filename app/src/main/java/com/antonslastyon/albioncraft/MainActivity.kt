@@ -750,7 +750,10 @@ class MainActivity : Activity() {
                 const index=Math.floor(Math.random()*pool.length);
                 words.push(pool.splice(index,1)[0].trim());
               }
-              return words.join(' ');
+              // Случайные слова дополняются всеми выбранными пользователем параметрами.
+              const selected=[raceSelect.value,ageSelect.value,poseSelect.value,breastSelect.value]
+                .filter(Boolean).map(x=>String(x).trim()).filter(Boolean);
+              return [...selected,...words].join(' ');
             };
             window.__albionGoogleImageResult=(url,requestId)=>{
               if(requestId!==imageRequest)return;
@@ -763,15 +766,12 @@ class MainActivity : Activity() {
                 videoEl.style.display='block';
                 imageStatus.textContent='Видео найдено · нажми Play';
               }else if(mediaMode==='gif' && /\.(mp4|webm)([?#]|$)/i.test(url)){
-                clipEl.src=url;
-                clipEl.loop=true;
-                clipEl.muted=true;
-                clipEl.autoplay=true;
-                clipEl.controls=true;
-                clipEl.playsInline=true;
+                clipEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Видео-анимация не поддерживается источником. Нажми «Найти» для другого результата.';};
+                clipEl.onloadeddata=()=>{if(requestId===imageRequest)imageStatus.textContent='Анимация загружена';};
+                clipEl.src=url; clipEl.loop=true; clipEl.muted=true; clipEl.autoplay=true; clipEl.controls=true; clipEl.playsInline=true;
                 clipEl.style.display='block';
-                clipEl.play().catch(()=>{});
-                imageStatus.textContent='Анимация запущена';
+                clipEl.load();
+                clipEl.play().then(()=>{if(requestId===imageRequest)imageStatus.textContent='Анимация воспроизводится';}).catch(()=>{if(requestId===imageRequest)imageStatus.textContent='Нажми Play для запуска анимации';});
               }else{
                 imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF загружен':'Фото загружено')+' · '+(Number(imageLevel.value)>=4?'18+':'выбранная тема');};
                 imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Файл не загрузился. Попробуй другой результат.';};
