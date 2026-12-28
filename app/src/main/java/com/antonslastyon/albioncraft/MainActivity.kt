@@ -33,7 +33,7 @@ class MainActivity : Activity() {
     private var activeAdultSearch = false
     private var activeGifQuery = ""
     private var gifSearchSourceIndex = 0
-    private val adultGifSources = listOf("redgifs.com", "xgroovy.com", "hardgif.com", "porngifs.com", "wetgif.com")
+    private val adultGifSources = listOf("redgifs.com")
     private var adultGifSourceIndex = 0
     private var activeAdultRawQuery = ""
     private var activeAdultRequestId = 0
@@ -125,11 +125,10 @@ class MainActivity : Activity() {
     }
 
     private fun buildAdultSearchUrl(sourceIndex: Int): String {
-        val domain = adultGifSources[sourceIndex.coerceIn(0, adultGifSources.lastIndex)]
-        val query = "site:$domain $activeAdultRawQuery" + if (activeMediaType == "gif") " (GIF OR animated OR loop)" else ""
-        val encoded = java.net.URLEncoder.encode(query, "UTF-8")
-        val animated = if (activeMediaType == "gif") "&qft=%2Bfilterui%3Aphoto-animatedgif" else ""
-        return "https://www.bing.com/images/search?q=$encoded&adlt=off$animated"
+        // Use RedGIFs native search instead of Bing image thumbnails.
+        val query = activeAdultRawQuery.trim().ifBlank { "popular" }
+        val slug = java.net.URLEncoder.encode(query, "UTF-8").replace("+", "%20")
+        return "https://www.redgifs.com/gifs/$slug"
     }
 
     private fun advanceAdultSource(requestId: Int) {
@@ -183,8 +182,18 @@ class MainActivity : Activity() {
                   catch(e2) { return null; }
                 }
               };
+              const isRedGifs = /(^|\\.)redgifs\\.com$/i.test(location.hostname);
+              if (isRedGifs) {
+                // RedGIFs renders search cards with JavaScript; inspect cards, metadata and embedded media URLs.
+                document.querySelectorAll('video, source, meta[property="og:video"], meta[property="og:video:url"], a[href*="/watch/"], [data-video], [data-src], [data-url]').forEach(el => {
+                  [el.currentSrc, el.src, el.href, el.getAttribute('content'), el.getAttribute('data-video'),
+                   el.getAttribute('data-src'), el.getAttribute('data-url'), el.getAttribute('data-original')].forEach(v => add(v, true));
+                });
+                const html = (document.documentElement ? document.documentElement.innerHTML : '').replace(/\\\\\\//g, '/').replace(/\\\\u0026/g, '&');
+                (html.match(/https?:\\/\\/[^"'\\s<>]+?\\.(?:gif|mp4|webm)(?:\\?[^"'\\s<>]*)?/gi) || []).forEach(v => add(v, true));
+              }
               const isNudeVista = /(^|\.)nudevista\.com$/i.test(location.hostname);
-              if (isNudeVista) {
+              if (isRedGifs) { /* handled above */ } else if (isNudeVista) {
                 // Read real media URLs from NudeVista lazy-loaded result cards.
                 document.querySelectorAll('img, video, source, a[href], meta[property="og:image"], meta[property="og:video"]').forEach(el => {
                   [
@@ -1461,7 +1470,7 @@ class MainActivity : Activity() {
                                         prompt = 'adult woman, '+pick('adultRace',choose(['European','African','East Asian','South Asian','Latina','Middle Eastern','mixed ethnicity']))+', '+age+' years old, '+pick('adultPose',choose(['missionary','cowgirl','reverse cowgirl','doggy style','spooning','standing','side-by-side']))+', '+choose(['modern bedroom','luxury hotel suite','sunlit apartment','private villa','studio apartment'])+', '+choose(['slim','athletic','curvy','petite','average build'])+' body type, '+choose(['long brunette hair','blonde waves','black straight hair','red curls','short bob'])+', '+choose(['natural round','teardrop','soft natural'])+' breast shape, '+pick('adultBreast',choose(['small','medium','large','very large']))+' breasts';
                                       }
                                       bubaMode = false;
-                                      const domain=choose(sites);
+                                      const domain=mode==='gif'?'redgifs.com':choose(sites);
                                       $('adultPrompt').textContent=prompt+' · site: '+domain;
                                       $('adultStatus').textContent='Открываю поиск на '+domain+'…';
                                       const query=prompt;
