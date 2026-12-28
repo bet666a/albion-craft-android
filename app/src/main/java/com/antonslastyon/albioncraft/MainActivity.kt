@@ -34,7 +34,7 @@ class MainActivity : Activity() {
             googleSearchAttempt = 0
             try {
                 googleSearchWebView.stopLoading()
-                val q = if (query.isBlank()) "random photography" else query.take(180)
+                val q = if (query.isBlank()) "random photography" else query.take(600)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
                 val url = when (mediaType) {
                     "gif" -> "https://tenor.com/search/" + encoded.replace("+", "-") + "-gifs"
@@ -75,11 +75,14 @@ class MainActivity : Activity() {
                   walk(window.ytInitialData);
                 }
               } else if (type === 'gif') {
-                urls = Array.from(document.querySelectorAll('img')).map(i => {
+                const imageUrls = Array.from(document.querySelectorAll('img')).map(i => {
                   const candidates = [i.currentSrc, i.src, i.getAttribute('data-src'), i.getAttribute('data-original')].filter(Boolean);
                   return candidates.find(u => u.includes('media.tenor.com') &&
-                    (u.toLowerCase().includes('.gif') || u.toLowerCase().includes('.webp') || u.toLowerCase().includes('.mp4'))) || '';
+                    (u.toLowerCase().includes('.gif') || u.toLowerCase().includes('.webp'))) || '';
                 }).filter(Boolean);
+                const videoUrls = Array.from(document.querySelectorAll('video,video source')).map(v => v.currentSrc || v.src || v.getAttribute('src') || '')
+                  .filter(u => u.includes('media.tenor.com') && (u.toLowerCase().includes('.mp4') || u.toLowerCase().includes('.webm')));
+                urls = imageUrls.concat(videoUrls);
               } else {
                 urls = Array.from(document.images)
                   .filter(i => i.complete && i.naturalWidth >= 80 && i.naturalHeight >= 60)
@@ -708,6 +711,16 @@ class MainActivity : Activity() {
                 videoEl.src='https://www.youtube-nocookie.com/embed/'+match[1]+'?playsinline=1&rel=0';
                 videoEl.style.display='block';
                 imageStatus.textContent='Видео найдено · нажми Play';
+              }else if(mediaMode==='gif' && /\\.(mp4|webm)([?#]|$)/i.test(url)){
+                videoEl.src=url;
+                videoEl.loop=true;
+                videoEl.muted=true;
+                videoEl.autoplay=true;
+                videoEl.controls=true;
+                videoEl.playsInline=true;
+                videoEl.style.display='block';
+                videoEl.play().catch(()=>{});
+                imageStatus.textContent='Анимированный GIF загружен';
               }else{
                 imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF загружен':'Фото загружено')+' · '+(Number(imageLevel.value)===4?'18+':'выбранная тема');};
                 imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Файл не загрузился. Попробуй другой результат.';};
