@@ -25,10 +25,12 @@ class MainActivity : Activity() {
     private val googleSearchHandler = Handler(Looper.getMainLooper())
     private var activeGoogleSearchRequest = 0
     private var googleSearchAttempt = 0
+    private var activeMediaType = "image"
 
     private fun startGoogleImageSearch(query: String, mediaType: String, requestId: Int) {
         runOnUiThread {
             activeGoogleSearchRequest = requestId
+            activeMediaType = mediaType
             googleSearchAttempt = 0
             try {
                 googleSearchWebView.stopLoading()
@@ -109,7 +111,6 @@ class MainActivity : Activity() {
 
     inner class AlbionBridge {
         @JavascriptInterface fun searchGoogleImage(query: String, mediaType: String, requestId: Int) {
-            googleSearchWebView.evaluateJavascript("window.__albionMediaType=" + org.json.JSONObject.quote(mediaType), null)
             startGoogleImageSearch(query, mediaType, requestId)
         }
 
@@ -848,6 +849,7 @@ class MainActivity : Activity() {
                     if (view === googleSearchWebView) {
                         val requestId = activeGoogleSearchRequest
                         googleSearchAttempt = 0
+                        view.evaluateJavascript("window.__albionMediaType=" + org.json.JSONObject.quote(activeMediaType), null)
                         googleSearchHandler.postDelayed({
                             if (requestId == activeGoogleSearchRequest && view != null) {
                                 extractGoogleImageCandidates(view, requestId)
