@@ -1477,6 +1477,29 @@ class MainActivity : Activity() {
             isFocusable = false
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
+                // Keep every search result, image preview and GIF navigation inside this WebView.
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?
+                ): Boolean {
+                    val uri = request?.url ?: return true
+                    return when (uri.scheme?.lowercase()) {
+                        "http", "https" -> false
+                        "about" -> uri.toString() != "about:blank"
+                        else -> true
+                    }
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                    val uri = runCatching { android.net.Uri.parse(url ?: return true) }.getOrNull()
+                        ?: return true
+                    return when (uri.scheme?.lowercase()) {
+                        "http", "https" -> false
+                        "about" -> uri.toString() != "about:blank"
+                        else -> true
+                    }
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     if (view === googleSearchWebView && !activeAdultSearch) {
@@ -1512,6 +1535,9 @@ class MainActivity : Activity() {
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 javaScriptCanOpenWindowsAutomatically = false
                 setSupportMultipleWindows(false)
+                loadsImagesAutomatically = true
+                blockNetworkImage = false
+                mediaPlaybackRequiresUserGesture = false
                 userAgentString = WebSettings.getDefaultUserAgent(this@MainActivity)
             }
         }
