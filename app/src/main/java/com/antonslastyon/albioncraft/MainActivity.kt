@@ -277,8 +277,6 @@ class MainActivity : Activity() {
             byId('apiStatus').textContent = missing.length
               ? (isRussian() ? 'Нет котировок для: ' : 'Missing quotes: ') + missing.join(', ')
               : (isRussian() ? 'Котировки ингредиентов найдены.' : 'Ingredient quotes found.');
-            byId('priceStamp').textContent = Object.keys(prices).length
-              ? (isRussian() ? 'Котировки сохранены' : 'Quotes cached') : '—';
           };
 
           function validDate(value) {
