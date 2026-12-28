@@ -40,6 +40,19 @@ class MainActivity : Activity() {
             if (enabled && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4102)
         }
 
+        @JavascriptInterface fun marketPrices(idsJson: String, server: String): String {
+            return try {
+                val ids=org.json.JSONArray(idsJson)
+                val host=when(server.lowercase()){"west"->"west.albion-online-data.com";"east"->"east.albion-online-data.com";else->"europe.albion-online-data.com"}
+                val encoded=(0 until ids.length()).map{java.net.URLEncoder.encode(ids.optString(it),"UTF-8")}.distinct().joinToString(",")
+                if(encoded.isBlank()) "[]" else {
+                    val c=java.net.URL("https://$host/api/v2/stats/prices/$encoded.json?locations=Caerleon,Bridgewatch,Fort%20Sterling,Lymhurst,Martlock,Thetford,Brecilien&qualities=1,2,3,4,5").openConnection() as java.net.HttpURLConnection
+                    c.connectTimeout=15000;c.readTimeout=20000;c.setRequestProperty("User-Agent","AlbionCraftAndroid/1.4")
+                    try{if(c.responseCode in 200..299)c.inputStream.bufferedReader().use{it.readText()}else"[]"}finally{c.disconnect()}
+                }
+            }catch(_:Exception){"[]"}
+        }
+
         @JavascriptInterface fun gameInfo(path: String, server: String): String {
             val host = when (server.lowercase()) {
                 "west" -> "https://gameinfo.albiononline.com/api/gameinfo"
@@ -577,7 +590,7 @@ class MainActivity : Activity() {
               for(let i=0;i<unique.length;i+=80){
                 const chunk=unique.slice(i,i+80);
                 try{
-                  const rows=await getJson('https://'+host+'/api/v2/stats/prices/'+chunk.map(encodeURIComponent).join(',')+'.json?qualities=1,2,3,4,5');
+                  const rows=window.AlbionBridge?JSON.parse(window.AlbionBridge.marketPrices(JSON.stringify(chunk),region)):await getJson('https://'+host+'/api/v2/stats/prices/'+chunk.map(encodeURIComponent).join(',')+'.json?qualities=1,2,3,4,5');
                   (Array.isArray(rows)?rows:[]).forEach(r=>{
                     const p=Number(r.sell_price_min||r.buy_price_max||0);
                     if(p>0 && (!map[r.item_id]||p<map[r.item_id]))map[r.item_id]=p;
@@ -617,7 +630,7 @@ class MainActivity : Activity() {
               try{
                 const id=ev.EventId||ev.id;
                 let d=ev;
-                if(id)d=await getJson(api()+'/events/'+encodeURIComponent(id));
+                if(id){try{d=await getJson(api()+'/events/'+encodeURIComponent(id));}catch(detailError){if(!ev.Victim||!ev.Killer)throw detailError;d=ev;}}
                 const killer=d.Killer||{}, victim=d.Victim||{};
                 const participants=Array.isArray(d.Participants)?d.Participants:(Array.isArray(d.GroupMembers)?d.GroupMembers:[]);
                 const kItems=slots(killer.Equipment),vItems=slots(victim.Equipment);
@@ -635,7 +648,7 @@ class MainActivity : Activity() {
                 box.dataset.loaded='1';
               }catch(e){box.innerHTML='<div class="kb-muted">Ошибка подробного отчёта: '+esc(e.message)+'</div>';}
             }
-            $('kbKills').onclick=()=>{             const expensiveButton=document.createElement('button');
+             const expensiveButton=document.createElement('button');
              expensiveButton.id='kbExpensive'; expensiveButton.textContent='💎 Дорогие убийства';
              $('kbReload').after(expensiveButton);
              const expensivePanel=document.createElement('div'); expensivePanel.id='kbExpensivePanel'; expensivePanel.style.display='none';
@@ -645,7 +658,7 @@ class MainActivity : Activity() {
                expensivePanel.innerHTML=reports.length?reports.map(r=>'<article class="kb-event"><b>💎 '+Number(r.value||0).toLocaleString('en-US')+' серебра</b><div>'+esc(r.victim)+' · '+esc(r.date)+'</div><div class="kb-muted">Убийца: '+esc(r.killer)+' · Слава: '+Number(r.fame||0).toLocaleString('en-US')+'</div><details><summary>Состав потерь</summary>'+(r.items||[]).map(x=>'<div class="kb-item"><img src="https://render.albiononline.com/v1/item/'+encodeURIComponent(x.id)+'?quality='+x.quality+'&size=64"><span>'+esc(x.id)+' ×'+x.count+' · '+Number(x.value||0).toLocaleString('en-US')+'</span></div>').join('')+'</details></article>').join(''):'<div class="kb-muted">Пока нет убийств дороже 10 млн. Проверка примерно раз в 15 минут.</div>';
              }
              expensiveButton.onclick=()=>{const open=expensivePanel.style.display!=='none';expensivePanel.style.display=open?'none':'block';$('kbEvents').style.display=open?'':'none';if(!open)renderExpensiveReports();};
-mode='kills';$('kbKills').classList.add('active');$('kbDeaths').classList.remove('active');loadEvents();};
+             $('kbKills').onclick=()=>{mode='kills';$('kbKills').classList.add('active');$('kbDeaths').classList.remove('active');loadEvents();};
             $('kbDeaths').onclick=()=>{mode='deaths';$('kbDeaths').classList.add('active');$('kbKills').classList.remove('active');loadEvents();};
             $('kbReload').onclick=loadEvents;
             $('kbNotify').onchange=()=>{localStorage.setItem('albionKbNotify',$('kbNotify').checked?'1':'0');if(window.AlbionBridge)window.AlbionBridge.setMonitoring($('kbNotify').checked);};
