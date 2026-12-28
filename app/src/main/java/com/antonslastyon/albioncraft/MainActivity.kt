@@ -731,9 +731,9 @@ class MainActivity : Activity() {
             host.appendChild(root);
             const nav = document.createElement('div');
             nav.id = 'albionTopTabs';
-            nav.style.cssText = 'display:flex!important;visibility:visible!important;opacity:1!important;gap:7px;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));top:auto;z-index:99999;background:rgba(11,18,32,.97);backdrop-filter:blur(18px);padding:9px 10px;border:1px solid rgba(255,255,255,.22);border-radius:16px;width:auto;box-sizing:border-box;box-shadow:0 8px 28px rgba(0,0,0,.42);';
+            nav.style.cssText = 'display:none!important;visibility:hidden!important;';
             nav.innerHTML = '<button id="albionCraftTab" type="button" style="flex:1;min-width:0;padding:13px 5px;border-radius:11px;background:#d9ad55;color:#172033;border:1px solid #f0cc7d;font-weight:800;font-size:12px">Калькулятор</button><button id="albionPvpTab" type="button" style="flex:1;min-width:0;padding:13px 5px;border-radius:11px;background:#26364f;color:#fff;border:1px solid #52617a;font-weight:800;font-size:12px">Киллборд</button><button id="albionImageTab" type="button" style="flex:1;min-width:0;padding:13px 5px;border-radius:11px;background:#26364f;color:#fff;border:1px solid #52617a;font-weight:800;font-size:12px">Картинка</button>';
-            document.body.insertBefore(nav, document.body.firstChild); document.body.style.paddingBottom='calc(84px + env(safe-area-inset-bottom))';
+            document.body.insertBefore(nav, document.body.firstChild); document.body.style.paddingBottom='16px';
             const originalChildren = Array.from(host.children).filter(el => el !== root && el !== nav);
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
@@ -743,7 +743,7 @@ class MainActivity : Activity() {
 <label style="display:block">Возраст<select id="albionAge" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="adult woman aged 21 or older, any adult age">Любой 21+</option><option value="21-25 years old adult">21–25</option><option value="26-30 years old adult">26–30</option><option value="31-35 years old adult">31–35</option><option value="36-40 years old adult">36–40</option><option value="41-45 years old adult">41–45</option><option value="46-50 years old adult">46–50</option><option value="51+ years old adult">51+</option></select></label>
 <label style="display:block">Поза / близость<select id="albionSexPose" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="any consensual adult sex position">Любая / случайная</option><option value="missionary sex position, consenting adults">Миссионерская</option><option value="doggy style sex position, consenting adults">Догги-стайл</option><option value="cowgirl sex position, consenting adults">Наездница</option><option value="reverse cowgirl sex position, consenting adults">Обратная наездница</option><option value="spooning sex position, consenting adults">Ложки</option><option value="standing sex position, consenting adults">Стоя</option><option value="side-by-side sex position, consenting adults">На боку</option><option value="oral sex position, consenting adults">Оральная</option><option value="sixty nine position, consenting adults">69</option></select></label>
 <label style="display:block">Размер груди<select id="albionBreastSize" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="any natural breast size">Любой размер</option><option value="small natural breasts">Небольшая</option><option value="medium natural breasts">Средняя</option><option value="large breasts">Большая</option><option value="very large breasts">Очень большая</option></select></label></div>
-<div style="margin:14px 0 8px;font-weight:700">Каталог моделей · сортировка по популярности</div>
+<button type="button" id="albionOpenAdultSearch" style="width:100%;margin:10px 0;padding:14px;border-radius:12px;background:#d9ad55;color:#172033;font-weight:800">Открыть поиск на выбранном сайте</button><div style="margin:14px 0 8px;font-weight:700">Каталог моделей · сортировка по популярности</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
 <label style="display:block">Поиск по имени<input id="albionModelSearch" type="search" placeholder="Имя модели" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff;box-sizing:border-box"></label>
 <label style="display:block">Страна<select id="albionModelCountry" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="">Все страны</option></select></label>
@@ -781,6 +781,7 @@ class MainActivity : Activity() {
             const torStatus=imagePage.querySelector('#albionTorStatus');
             const openTorButton=imagePage.querySelector('#albionOpenTor');
             const openSourceButton=imagePage.querySelector('#albionOpenSource');
+            const openAdultSearchButton=imagePage.querySelector('#albionOpenAdultSearch');
             let lastExternalUrl='';
             let mediaMode='image',imageRequest=0,imageTimeout=null,adultAllowed=false;
 
@@ -942,6 +943,29 @@ class MainActivity : Activity() {
             openSourceButton.onclick=()=>{
               if(lastExternalUrl&&window.AlbionBridge&&window.AlbionBridge.openExternalUrl)window.AlbionBridge.openExternalUrl(lastExternalUrl);
             };
+            openAdultSearchButton.onclick=()=>{
+              if(!adultAllowed){imageStatus.textContent='Сначала подтверди возраст 18+.';adultModal.style.display='flex';return;}
+              const q=makeAdultSearchQuery();
+              const encoded=encodeURIComponent(q);
+              const domain=adultSource.value;
+              const urls={
+                'pornhub.com':'https://www.pornhub.com/video/search?search='+encoded,
+                'xvideos.com':'https://www.xvideos.com/?k='+encoded,
+                'xhamster.com':'https://xhamster.com/search/'+encoded,
+                'xnxx.com':'https://www.xnxx.com/search/'+encoded,
+                'redgifs.com':'https://www.redgifs.com/gifs/'+encoded,
+                'eporner.com':'https://www.eporner.com/search/'+encoded,
+                'spankbang.com':'https://spankbang.com/s/'+encoded,
+                'youporn.com':'https://www.youporn.com/search/?query='+encoded,
+                'giphy.com':'https://giphy.com/search/'+encoded,
+                'tenor.com':'https://tenor.com/search/'+encoded+'-gifs'
+              };
+              const url=urls[domain]||('https://www.bing.com/search?q='+encodeURIComponent('site:'+domain+' '+q));
+              generatedQuery.textContent=q;
+              imageStatus.textContent='Открываю поиск на '+domain+'…';
+              if(window.AlbionBridge&&window.AlbionBridge.openExternalUrl)window.AlbionBridge.openExternalUrl(url);
+              else imageStatus.textContent='Не удалось открыть внешний браузер.';
+            };
             imageButton.onclick=()=>{
               const request=++imageRequest,n=Number(imageLevel.value);
               if(n>=1&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
@@ -979,7 +1003,9 @@ class MainActivity : Activity() {
             nav.querySelector('#albionPvpTab').onclick = () => showPage('pvp');
             nav.querySelector('#albionImageTab').onclick = () => showPage('image');
             window.__albionShowPage = showPage;
-            showPage('craft');
+            const pendingPage = window.__albionPendingPage;
+            showPage(pendingPage === 'pvp' || pendingPage === 'image' ? pendingPage : 'craft');
+            window.__albionPendingPage = null;
             const $ = id => root.querySelector('#' + id);
             const gameHosts = {
               europe:'https://gameinfo-ams.albiononline.com/api/gameinfo',
@@ -1148,15 +1174,10 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     if (::webView.isInitialized) {
                         webView.evaluateJavascript("""
-(function(){
-var page='$page';
-var host=document.querySelector('main')||document.querySelector('.container')||document.body;
-var kb=document.getElementById('killboardTab'), img=document.getElementById('albionRandomImagePage'), nav=document.getElementById('albionTopTabs');
-if(page==='image'){if(host)host.style.display='none';if(img)img.style.display='block';}
-else{if(host)host.style.display='';if(img)img.style.display='none';if(host)Array.from(host.children).forEach(function(el){el.style.display=(el===kb?(page==='pvp'?'':'none'):(page==='craft'?'':'none'));});}
-if(nav)['albionCraftTab','albionPvpTab','albionImageTab'].forEach(function(id){var b=document.getElementById(id);if(b){var a=(id==='albionCraftTab'&&page==='craft')||(id==='albionPvpTab'&&page==='pvp')||(id==='albionImageTab'&&page==='image');b.style.background=a?'#d9ad55':'#26364f';b.style.color=a?'#172033':'#fff';}});
-if(window.__albionShowPage)window.__albionShowPage(page);
-})();
+window.__albionPendingPage='$page';
+if (typeof window.__albionShowPage === 'function') {
+  window.__albionShowPage('$page');
+}
 """.trimIndent(), null)
                     }
                 }
@@ -1263,9 +1284,9 @@ if(window.__albionShowPage)window.__albionShowPage(page);
         ))
         container.addView(webView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        ).apply { bottomMargin = dp(66) })
+        ).apply { topMargin = dp(62) })
         container.addView(createNativeNavigation(), FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, dp(66), Gravity.BOTTOM
+            FrameLayout.LayoutParams.MATCH_PARENT, dp(58), Gravity.TOP
         ))
         setContentView(container)
         webView.addJavascriptInterface(AlbionBridge(), "AlbionBridge")
