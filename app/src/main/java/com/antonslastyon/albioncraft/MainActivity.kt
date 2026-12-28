@@ -35,14 +35,12 @@ class MainActivity : Activity() {
             try {
                 googleSearchWebView.stopLoading()
                 val q = if (query.isBlank()) "random photography" else query.take(180)
-                val searchQuery = when (mediaType) {
-                    "gif" -> "$q animated GIF filetype:gif"
-                    "video" -> "$q video"
-                    else -> q
+                val encoded = java.net.URLEncoder.encode(q, "UTF-8")
+                val url = when (mediaType) {
+                    "gif" -> "https://tenor.com/search/" + encoded.replace("+", "-") + "-gifs"
+                    "video" -> "https://www.youtube.com/results?search_query=" + encoded
+                    else -> "https://www.google.com/search?tbm=isch&udm=2&safe=off&q=" + encoded
                 }
-                val searchMode = if (mediaType == "video") "tbm=vid" else "tbm=isch&udm=2"
-                val url = "https://www.google.com/search?$searchMode&safe=off&q=" +
-                    java.net.URLEncoder.encode(searchQuery, "UTF-8")
                 googleSearchWebView.loadUrl(url)
             } catch (_: Exception) {
                 sendGoogleImageResult("", requestId)
@@ -54,48 +52,40 @@ class MainActivity : Activity() {
         if (requestId != activeGoogleSearchRequest) return
         val script = """
             (function(){
-              const isVideo = window.__albionMediaType === 'video';
+              const type = window.__albionMediaType || 'image';
               let urls = [];
-              if (isVideo) {
-                urls = Array.from(document.querySelectorAll('a[href]'))
-                  .map(a => a.href)
-                  .map(u => {
-                    try {
-                      let x = new URL(u);
-                      if (x.hostname.includes('google.') && (x.pathname === '/url' || x.pathname === '/imgres')) {
-                        const target = x.searchParams.get('q') || x.searchParams.get('url') || x.searchParams.get('imgurl');
-                        if (target) x = new URL(target);
-                      }
-                      if (x.hostname.includes('youtube.com') && x.pathname === '/watch') {
-                        const id = x.searchParams.get('v');
-                        return id ? 'https://www.youtube.com/watch?v=' + id : '';
-                      }
-                      if (x.hostname === 'youtu.be') return 'https://www.youtube.com/watch?v=' + x.pathname.slice(1);
-                    } catch(e) {}
-                    return '';
-                  }).filter(Boolean);
-              } else if (window.__albionMediaType === 'gif') {
-                urls = Array.from(document.querySelectorAll('img'))
-                  .filter(i => i.naturalWidth >= 80 && i.naturalHeight >= 60)
-                  .map(i => {
-                    const a = i.closest('a[href]');
-                    if (a) {
-                      try {
-                        const u = new URL(a.href, location.href);
-                        const original = u.searchParams.get('imgurl') || u.searchParams.get('mediaurl');
-                        if (original && /\\.gif([?#]|$)/i.test(original)) return original;
-                      } catch(e) {}
+              if (type === 'video') {
+                urls = Array.from(document.querySelectorAll('a[href]')).map(a => {
+                  try {
+                    let u = new URL(a.href, location.href);
+                    if (u.hostname.includes('youtube.com') && (u.pathname === '/watch' || u.pathname === '/shorts/')) {
+                      const id = u.searchParams.get('v') || u.pathname.split('/').filter(Boolean).pop();
+                      return id ? 'https://www.youtube.com/watch?v=' + id : '';
                     }
-                    const src = i.currentSrc || i.src || i.getAttribute('data-src') || '';
-                    return /\\.gif([?#]|$)/i.test(src) ? src : '';
-                  }).filter(u => /^https:\\/\\//i.test(u));
+                    if (u.hostname === 'youtu.be') return 'https://www.youtube.com/watch?v=' + u.pathname.slice(1);
+                    return '';
+                  } catch(e) { return ''; }
+                }).filter(Boolean);
+                if (!urls.length && window.ytInitialData) {
+                  const walk = o => {
+                    if (!o || typeof o !== 'object') return;
+                    if (o.videoId) urls.push('https://www.youtube.com/watch?v=' + o.videoId);
+                    Object.keys(o).forEach(k => walk(o[k]));
+                  };
+                  walk(window.ytInitialData);
+                }
+              } else if (type === 'gif') {
+                urls = Array.from(document.querySelectorAll('img')).map(i => {
+                  const candidates = [i.currentSrc, i.src, i.getAttribute('data-src'), i.getAttribute('data-original')].filter(Boolean);
+                  return candidates.find(u => u.includes('media.tenor.com') &&
+                    (u.toLowerCase().includes('.gif') || u.toLowerCase().includes('.webp') || u.toLowerCase().includes('.mp4'))) || '';
+                }).filter(Boolean);
               } else {
                 urls = Array.from(document.images)
-                  .filter(i => i.complete && i.naturalWidth >= 90 && i.naturalHeight >= 70)
+                  .filter(i => i.complete && i.naturalWidth >= 80 && i.naturalHeight >= 60)
                   .map(i => i.currentSrc || i.src)
-                  .filter(u => /^https:\\/\\//i.test(u) &&
-                    (/gstatic\\.com\\/images|googleusercontent\\.com/i.test(u)) &&
-                    !/logo|icon|avatar|profile/i.test(u));
+                  .filter(u => /^https:\/\//i.test(u) &&
+                    !/logo|icon|avatar|profile|googlelogo/i.test(u));
               }
               GoogleImageBridge.onCandidates(JSON.stringify(Array.from(new Set(urls))));
             })();
@@ -660,6 +650,30 @@ class MainActivity : Activity() {
               {name:'Экстрим',query:'dark surreal horror art photography'},
               {name:'18+',query:''}
             ];
+            const makeDictionary=(a,b,c)=>{const out=[];for(const x of a)for(const y of b)for(const z of c){out.push(x+' '+y+' '+z);if(out.length===1000)return out;}return out;};
+            const randomFrom=a=>a[Math.floor(Math.random()*a.length)];
+            // Four independent 1,000-entry dictionaries. Every generated query always specifies adults.
+            const raceDictionary=makeDictionary(
+              ['Black adult model','East Asian adult model','South Asian adult model','Latina adult model','Mediterranean adult model','Middle Eastern adult model','White European adult model','Southeast Asian adult model','Indigenous adult model','mixed-heritage adult model'],
+              ['fashion casting','glamour editorial','fine-art portrait','studio model portfolio','cinematic portrait','professional magazine shoot','natural-light editorial','high-fashion photography','beauty editorial','boudoir-style portrait'],
+              ['photography','studio photography','magazine photography','editorial photography','portrait photography','soft-light photography','cinematic photography','high-end portfolio','art photography','professional photoshoot']
+            );
+            const descriptionDictionary=makeDictionary(
+              ['long dark hair','short blonde hair','curly auburn hair','black bob haircut','long wavy brown hair','silver hair','braided hair','natural curls','red hair','dark pixie haircut'],
+              ['athletic build','slim build','curvy build','strong build','petite adult model','tall adult model','mature adult appearance','freckles and natural makeup','dramatic makeup','minimal makeup'],
+              ['elegant evening styling','silk robe styling','fashion lingerie styling','classic glamour styling','minimal studio styling','vintage-inspired styling','modern editorial styling','soft romantic styling','high-fashion styling','tasteful fine-art styling']
+            );
+            const poseDictionary=makeDictionary(
+              ['standing full-length pose','seated portrait pose','over-the-shoulder pose','lying on side pose','kneeling editorial pose','walking candid pose','reclining on sofa pose','hands-in-hair pose','profile portrait pose','relaxed studio pose'],
+              ['front view','three-quarter view','side profile','back view','looking over shoulder','eyes to camera','looking away from camera','dynamic fashion movement','relaxed natural posture','classic magazine composition'],
+              ['studio backdrop','window natural light','cinematic soft light','warm bedroom set','minimalist interior','fashion editorial set','luxury hotel interior','dark studio background','outdoor golden hour','fine-art photography lighting']
+            );
+            const partnerDictionary=makeDictionary(
+              ['one adult model','two adult models','three adult models','four adult models','five adult models','six adult models','seven adult models','eight adult models','nine adult models','ten adult models'],
+              ['solo composition','duo composition','small group composition','editorial ensemble','balanced group arrangement','paired portrait arrangement','studio group portrait','fashion campaign composition','all participants clearly adults','consenting adult models'],
+              ['professional studio photography','glamour editorial photography','fashion magazine photoshoot','cinematic portrait session','fine-art group portrait','boudoir editorial photography','luxury campaign photography','natural-light photoshoot','tasteful adult glamour session','high-end photography']
+            );
+            let mediaMode='image',imageRequest=0,imageTimeout=null,adultAllowed=false;
             const setMediaMode=mode=>{
               mediaMode=mode;
               imagePage.querySelectorAll('.albionMediaMode').forEach(b=>{b.style.background=b.dataset.mode===mode?'#d9ad55':'#27364d';b.style.color=b.dataset.mode===mode?'#172033':'#fff';});
@@ -673,24 +687,31 @@ class MainActivity : Activity() {
             imagePage.querySelector('#albionAdultConfirm').onclick=()=>{adultModal.style.display='none';adultAllowed=true;adultControls.style.display='block';imageLevel.value='4';imageLevelText.textContent='18+';};
             imageLevel.oninput=()=>{
               const n=Number(imageLevel.value);
-              if(n===4&&!adultAllowed){imageLevel.value='3';imageStatus.textContent='Подтверди возраст в разделе 18+.';adultModal.style.display='flex';ageCheck.checked=true;return;}
+              if(n===4&&!adultAllowed){imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;imageStatus.textContent='Подтверди возраст в разделе 18+.';adultModal.style.display='flex';ageCheck.checked=true;return;}
               imageLevelText.textContent=imageThemes[n].name;
-              if(n!==4){adultControls.style.display='none';}
-              else if(adultAllowed){adultControls.style.display='block';}
+              adultControls.style.display=(n===4&&adultAllowed)?'block':'none';
+            };
+            const makeAdultSearchQuery=()=>{
+              const race=randomFrom(raceDictionary);
+              const description=randomFrom(descriptionDictionary);
+              const pose=randomFrom(poseDictionary);
+              const group=randomFrom(partnerDictionary);
+              const theme=adultTheme.value;
+              return 'adults age 25 and older, '+race+', '+description+', '+pose+', '+group+', '+theme+', legal consensual adult glamour and fine-art photography, no minors';
             };
             window.__albionGoogleImageResult=(url,requestId)=>{
               if(requestId!==imageRequest)return;
               if(imageTimeout)clearTimeout(imageTimeout);
-              if(!url){imageStatus.textContent='Не удалось найти подходящий результат. Попробуй ещё раз.';return;}
+              if(!url){imageStatus.textContent='Не удалось найти результат. Попробуй ещё раз.';return;}
               if(mediaMode==='video'){
                 const match=url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{6,})/);
-                if(!match){imageStatus.textContent='Видеоисточник не вернул ссылку на воспроизводимое видео. Попробуй ещё раз.';return;}
-                videoEl.src='https://www.youtube-nocookie.com/embed/'+match[1]+'?autoplay=0';
+                if(!match){imageStatus.textContent='Не удалось получить воспроизводимый ролик. Повтори поиск.';return;}
+                videoEl.src='https://www.youtube-nocookie.com/embed/'+match[1]+'?playsinline=1&rel=0';
                 videoEl.style.display='block';
-                imageStatus.textContent='Найдено видео · '+(Number(imageLevel.value)===4?'18+':'выбранная тема');
+                imageStatus.textContent='Видео найдено · нажми Play';
               }else{
-                imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF':'Фото')+' загружено · '+(Number(imageLevel.value)===4?'18+':'выбранная тема');};
-                imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Результат найден, но файл не загрузился. Попробуй ещё раз.';};
+                imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF загружен':'Фото загружено')+' · '+(Number(imageLevel.value)===4?'18+':'выбранная тема');};
+                imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Файл не загрузился. Попробуй другой результат.';};
                 imageEl.src=url;
                 imageEl.style.display='block';
               }
@@ -698,15 +719,14 @@ class MainActivity : Activity() {
             imageButton.onclick=()=>{
               const request=++imageRequest,n=Number(imageLevel.value);
               if(n===4&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
-              const theme=imageThemes[n]||imageThemes[0];
-              const query=n===4?adultTheme.value:theme.query;
+              const query=n===4?makeAdultSearchQuery():(imageThemes[n]||imageThemes[0]).query;
               const searchMode=n===4?mediaMode:'image';
               imageEl.style.display='none';videoEl.style.display='none';videoEl.src='about:blank';imageEl.removeAttribute('src');
-              imageStatus.textContent='Ищу один результат: '+(n===4?adultTheme.options[adultTheme.selectedIndex].text:theme.name)+' · '+searchMode.toUpperCase()+'…';
+              imageStatus.textContent='Составляю запрос из четырёх случайных параметров и ищу один результат…';
               if(imageTimeout)clearTimeout(imageTimeout);
-              imageTimeout=setTimeout(()=>{if(request===imageRequest)imageStatus.textContent='Поиск не ответил вовремя. Попробуй ещё раз.';},35000);
+              imageTimeout=setTimeout(()=>{if(request===imageRequest)imageStatus.textContent='Источник не ответил за 40 секунд. Попробуй ещё раз.';},40000);
               if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage(query,searchMode,request);
-              else imageStatus.textContent='Встроенный поиск Google недоступен.';
+              else imageStatus.textContent='Поиск недоступен в этой сборке.';
             };
             setMediaMode('image');
             const showPage = page => {
@@ -925,8 +945,10 @@ class MainActivity : Activity() {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 databaseEnabled = true
+                mediaPlaybackRequiresUserGesture = false
                 loadsImagesAutomatically = true
                 blockNetworkImage = false
+                mediaPlaybackRequiresUserGesture = false
                 cacheMode = WebSettings.LOAD_DEFAULT
                 allowFileAccess = true
                 allowContentAccess = false
