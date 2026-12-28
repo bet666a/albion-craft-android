@@ -104,8 +104,10 @@ class MainActivity : Activity() {
                     // Use Google Images as an alternate provider; extract its visible image candidates
                     // in the hidden WebView, then show one selected result in the app's image/GIF panel.
                     val searchEncoded = java.net.URLEncoder.encode(siteQuery, "UTF-8")
-                    val animated = if (mediaType == "gif") "&tbs=itp:animated" else ""
-                    "https://www.google.com/search?tbm=isch&safe=off$animated&q=$searchEncoded"
+                    // Bing Images exposes original image URLs in the stable a.iusc[m] metadata.
+                    // Its animated-GIF filter narrows results before extraction.
+                    val animated = if (mediaType == "gif") "&qft=%2Bfilterui%3Aphoto-animatedgif" else ""
+                    "https://www.bing.com/images/search?q=$searchEncoded&adlt=off$animated"
                 } else when (mediaType) {
                     "gif" -> {
                         activeGifQuery = q
@@ -143,13 +145,15 @@ class MainActivity : Activity() {
             (function(){
               const type = window.__albionMediaType || 'image';
               const found = [];
-              const add = value => {
+              const originalMedia = [];
+              const add = (value, original = false) => {
                 if (!value || typeof value !== 'string') return;
                 try {
                   const u = new URL(value, location.href);
                   if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
                   if (/logo|avatar|sprite|placeholder|favicon|bing\.com\/th\?|googlelogo/i.test(u.href)) return;
                   found.push(u.href);
+                  if (original) originalMedia.push(u.href);
                 } catch(e) {}
               };
               const parseMeta = anchor => {
@@ -195,14 +199,17 @@ class MainActivity : Activity() {
                 const html = document.documentElement ? document.documentElement.innerHTML : '';
                 (html.match(/https?:\/\/[^"'\s<>]+?\.(?:mp4|webm)(?:\?[^"'\s<>]*)?/gi) || []).forEach(add);
               } else {
-                document.querySelectorAll('a.iusc').forEach(a => {
+                document.querySelectorAll('a.iusc, a[data-m], [data-m]').forEach(a => {
                   const m = parseMeta(a);
-                  if (m) add(m.murl || m.mediaUrl || m.turl);
+                  if (m) {
+                    if (m.murl || m.mediaUrl) add(m.murl || m.mediaUrl, true);
+                    else add(m.turl);
+                  }
                 });
                 document.querySelectorAll('img.mimg').forEach(img => {
                   const anchor = img.closest('a.iusc');
                   const m = anchor ? parseMeta(anchor) : null;
-                  if (m && m.murl) add(m.murl);
+                  if (m && m.murl) add(m.murl, true);
                   else add(img.getAttribute('data-src') || img.getAttribute('src'));
                 });
                 document.querySelectorAll('video, source').forEach(el => {
@@ -232,12 +239,13 @@ class MainActivity : Activity() {
                 try { const x=new URL(u); return !/google\.com|gstatic\.com|googleusercontent\.com|bing\.com|microsoft\.com/i.test(x.hostname) && !/\.(?:svg|ico)(?:[?#]|$)/i.test(x.href); }
                 catch(e) { return false; }
               });
+              const originals = Array.from(new Set(originalMedia));
               const filtered = type === 'gif'
-                ? unique.filter(u => /\\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u) || /gif|animated|media/i.test(u))
+                // Bing's URL filter already requests Animated GIFs; murl is the original media URL.
+                ? (originals.length ? originals : unique.filter(u => /\\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u)))
                 : type === 'video'
-                  ? unique.filter(u => /\\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
-                  // Many image CDNs use extensionless or signed URLs. Let the UI image loader validate them.
-                  : unique.filter(u => !/\\.(?:js|css|json|xml|html?)(?:[?#]|$)/i.test(u));
+                  ? unique.filter(u => /\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
+                  : (originals.length ? originals : unique.filter(u => !/\.(?:js|css|json|xml|html?)(?:[?#]|$)/i.test(u)));
               GoogleImageBridge.onCandidates(JSON.stringify(filtered.slice(0, 40)));
             })();
         """.trimIndent()
