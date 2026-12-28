@@ -33,6 +33,54 @@ class MainActivity : Activity() {
     private var activeAdultSearch = false
     private var activeGifQuery = ""
     private var gifSearchSourceIndex = 0
+    private var showingAdultSearchResults = false
+    private lateinit var nativeNavigationBar: View
+    private lateinit var searchResultsBackButton: Button
+
+    private fun showAdultSearchResults(url: String) {
+        runOnUiThread {
+            if (!::googleSearchWebView.isInitialized || !::webView.isInitialized) return@runOnUiThread
+            showingAdultSearchResults = true
+            webView.visibility = View.GONE
+            googleSearchWebView.visibility = View.VISIBLE
+            googleSearchWebView.alpha = 1f
+            googleSearchWebView.isClickable = true
+            googleSearchWebView.isFocusable = true
+            (googleSearchWebView.layoutParams as? FrameLayout.LayoutParams)?.let {
+                it.topMargin = dp(130)
+                it.bottomMargin = dp(0)
+                googleSearchWebView.layoutParams = it
+            }
+            googleSearchWebView.loadUrl(url)
+            googleSearchWebView.bringToFront()
+            if (::nativeNavigationBar.isInitialized) nativeNavigationBar.bringToFront()
+            if (::searchResultsBackButton.isInitialized) {
+                searchResultsBackButton.visibility = View.VISIBLE
+                searchResultsBackButton.bringToFront()
+            }
+        }
+    }
+
+    private fun hideAdultSearchResults() {
+        if (!showingAdultSearchResults) return
+        showingAdultSearchResults = false
+        if (::googleSearchWebView.isInitialized) {
+            googleSearchWebView.alpha = 0.01f
+            googleSearchWebView.isClickable = false
+            googleSearchWebView.isFocusable = false
+            (googleSearchWebView.layoutParams as? FrameLayout.LayoutParams)?.let {
+                it.topMargin = dp(76)
+                it.bottomMargin = dp(0)
+                googleSearchWebView.layoutParams = it
+            }
+        }
+        if (::webView.isInitialized) {
+            webView.visibility = View.VISIBLE
+            webView.bringToFront()
+        }
+        if (::searchResultsBackButton.isInitialized) searchResultsBackButton.visibility = View.GONE
+        if (::nativeNavigationBar.isInitialized) nativeNavigationBar.bringToFront()
+    }
 
     private fun startGoogleImageSearch(query: String, mediaType: String, requestId: Int) {
         runOnUiThread {
@@ -49,17 +97,19 @@ class MainActivity : Activity() {
                 val q = if (rawQuery.isBlank()) "random adult" else rawQuery.take(900)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
                 // Search across the selected adult-site set through DuckDuckGo.
-                val domains = sourceDomain.split(",").map { it.trim().lowercase() }
-                    .filter { it.matches(Regex("[a-z0-9.-]{3,100}")) }.distinct().take(60)
-                val siteFilter = domains.joinToString(" OR ") { "site:$it" }
-                val siteQuery = if (siteFilter.isNotBlank()) "$q ($siteFilter)" else q
+                val domain = sourceDomain.trim().lowercase()
+                    .takeIf { adultSearch && it.matches(Regex("[a-z0-9.-]{3,100}")) }
+                val siteQuery = if (domain != null) {
+                    "site:$domain hardcore porn nude explicit adult 18+ $q"
+                } else q
                 val url = if (adultSearch) {
-                    // Candidate extraction below is built for Bing image cards, not DuckDuckGo markup.
+                    val gifFilter = if (mediaType == "gif")
+                        "&qft=%2Bfilterui%3Aphoto-animatedgif" else ""
                     val searchEncoded = java.net.URLEncoder.encode(
                         if (mediaType == "gif") "$siteQuery animated gif" else siteQuery,
                         "UTF-8"
                     )
-                    "https://www.bing.com/images/search?q=$searchEncoded"
+                    "https://www.bing.com/images/search?q=$searchEncoded&form=HDRSC2&first=1&tsc=ImageBasicHover$gifFilter&adlt_set=off&safesearch=off"
                 } else when (mediaType) {
                     "gif" -> {
                         activeGifQuery = q
@@ -69,7 +119,11 @@ class MainActivity : Activity() {
                     "video" -> "https://www.youtube.com/results?search_query=$encoded"
                     else -> "https://www.bing.com/images/search?q=$encoded"
                 }
-                googleSearchWebView.loadUrl(url)
+                if (adultSearch) showAdultSearchResults(url)
+                else {
+                    hideAdultSearchResults()
+                    googleSearchWebView.loadUrl(url)
+                }
             } catch (_: Exception) {
                 sendGoogleImageResult("", requestId)
             }
@@ -1224,18 +1278,16 @@ class MainActivity : Activity() {
               pick('breastSize')+' breast size'
             ].join(', ');
           }
-          function randomSites(){
-            const pool=sites.slice();
-            for(let i=pool.length-1;i>0;i--){const k=Math.floor(Math.random()*(i+1));[pool[i],pool[k]]=[pool[k],pool[i]];}
-            return pool.slice(0,60);
+          function randomSite(){
+            return sites[Math.floor(Math.random()*sites.length)];
           }
           function search(){
             if(!allowed){$('adultAgeGate').style.display='flex';return;}
-            const q=makePrompt(), domains=randomSites(), id=++request;
-            preview.textContent=q;
+            const q=makePrompt(), domain=randomSite(), id=++request;
+            preview.textContent=q+' · сайт: '+domain;
             img.style.display='none';img.removeAttribute('src');vid.pause();vid.removeAttribute('src');vid.load();vid.style.display='none';next.style.display='none';
-            status.textContent='Ищу новый запрос на 60 случайных сайтах…';
-            if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domains.join(',')+'|'+q,mode,id);
+            status.textContent='Открываю результаты изображений на '+domain+'…';
+            if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domain+'|'+q,mode,id);
             else status.textContent='Поиск недоступен.';
           }
           $('adultSearchNow').onclick=search;next.onclick=search;
@@ -1292,6 +1344,7 @@ class MainActivity : Activity() {
                 )
                 setTextColor(android.graphics.Color.WHITE)
                 setOnClickListener {
+                    hideAdultSearchResults()
                     selectPage(page)
                     if (::webView.isInitialized) {
                         val safePage = org.json.JSONObject.quote(page)
@@ -1342,7 +1395,7 @@ class MainActivity : Activity() {
                                       const domain=choose(sites);
                                       $('adultPrompt').textContent=prompt+' · site: '+domain;
                                       $('adultStatus').textContent='Открываю поиск на '+domain+'…';
-                                      const query='site:'+domain+' '+prompt;
+                                      const query=prompt;
                                       const requestId=(window.__adultReq=(window.__adultReq||0)+1);
                                       const result=$('adultFallbackResult');
                                       result.style.display='none'; result.removeAttribute('src');
@@ -1426,7 +1479,7 @@ class MainActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    if (view === googleSearchWebView) {
+                    if (view === googleSearchWebView && !activeAdultSearch) {
                         val requestId = activeGoogleSearchRequest
                         googleSearchAttempt = 0
                         view.evaluateJavascript("window.__albionMediaType=" + org.json.JSONObject.quote(activeMediaType), null)
@@ -1444,7 +1497,7 @@ class MainActivity : Activity() {
                     error: android.webkit.WebResourceError?
                 ) {
                     super.onReceivedError(view, request, error)
-                    if (request?.isForMainFrame == true) {
+                    if (request?.isForMainFrame == true && !activeAdultSearch) {
                         sendGoogleImageResult("", activeGoogleSearchRequest)
                     }
                 }
@@ -1501,14 +1554,27 @@ class MainActivity : Activity() {
         val container = FrameLayout(this)
         container.addView(googleSearchWebView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+        ).apply { topMargin = dp(76) })
         container.addView(webView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ).apply { topMargin = dp(76) })
         val navigationWidth = minOf(dp(440), resources.displayMetrics.widthPixels - dp(24))
-        container.addView(createNativeNavigation(), FrameLayout.LayoutParams(
+        nativeNavigationBar = createNativeNavigation()
+        container.addView(nativeNavigationBar, FrameLayout.LayoutParams(
             navigationWidth, dp(60), Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ).apply { topMargin = dp(7) })
+        searchResultsBackButton = Button(this).apply {
+            text = "← К генератору"
+            isAllCaps = false
+            textSize = 14f
+            visibility = View.GONE
+            backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(217, 173, 85))
+            setTextColor(android.graphics.Color.rgb(23, 32, 51))
+            setOnClickListener { hideAdultSearchResults() }
+        }
+        container.addView(searchResultsBackButton, FrameLayout.LayoutParams(
+            dp(210), dp(46), Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ).apply { topMargin = dp(78) })
         setContentView(container)
         webView.addJavascriptInterface(AlbionBridge(), "AlbionBridge")
         webView.loadUrl("file:///android_asset/index.html")
@@ -1516,7 +1582,9 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
+        if (showingAdultSearchResults) {
+            hideAdultSearchResults()
+        } else if (::webView.isInitialized && webView.canGoBack()) {
             webView.goBack()
         } else {
             super.onBackPressed()
@@ -1524,6 +1592,15 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (::googleSearchWebView.isInitialized) {
+            googleSearchWebView.apply {
+                stopLoading()
+                loadUrl("about:blank")
+                clearHistory()
+                removeAllViews()
+                destroy()
+            }
+        }
         if (::webView.isInitialized) {
             webView.apply {
                 stopLoading()
