@@ -44,38 +44,70 @@ class MainActivity : Activity() {
     private fun startRedgifsApiSearch(query: String, requestId: Int) {
         Thread {
             try {
-                fun requestJson(url: String, bearer: String? = null): org.json.JSONObject {
+                val userAgent = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                fun getJson(url: String, bearer: String? = null): org.json.JSONObject {
                     val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                     try {
                         c.requestMethod = "GET"
                         c.connectTimeout = 15000
                         c.readTimeout = 20000
-                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+                        c.setRequestProperty("User-Agent", userAgent)
                         c.setRequestProperty("Accept", "application/json")
                         c.setRequestProperty("Referer", "https://www.redgifs.com/")
                         if (bearer != null) c.setRequestProperty("Authorization", "Bearer " + bearer)
                         val code = c.responseCode
                         val stream = if (code in 200..299) c.inputStream else c.errorStream
                         val body = stream.bufferedReader().use { it.readText() }
-                        if (code !in 200..299) throw IllegalStateException("HTTP " + code)
+                        if (code !in 200..299) throw IllegalStateException("RedGIFs HTTP " + code + ": " + body.take(180))
                         return org.json.JSONObject(body)
                     } finally { c.disconnect() }
                 }
-                val token = requestJson("https://api.redgifs.com/v2/auth/temporary").optString("token")
-                if (token.isBlank()) throw IllegalStateException("Не получен токен RedGIFs")
-                val encoded = java.net.URLEncoder.encode(query, "UTF-8")
-                val data = requestJson("https://api.redgifs.com/v2/gifs/search?search_text=" + encoded + "&order=trending&count=40&page=1", token)
-                val gifs = data.optJSONArray("gifs") ?: org.json.JSONArray()
+                val token = getJson("https://api.redgifs.com/v2/auth/temporary").optString("token")
+                if (token.isBlank()) throw IllegalStateException("Temporary token missing")
+
+                // RedGIFs search indexes tags, not long natural-language prompts.
+                // Resolve each selected filter through the site's own tag-suggestion API,
+                // then combine up to three real tags as supported by RedGIFs.
+                val rawParts = query.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                val resolvedTags = linkedSetOf<String>()
+                for (part in rawParts) {
+                    if (resolvedTags.size >= 3) break
+                    val clean = part.replace(Regex("(?i)\\b(adult woman|years old|year old|body type|breast shape)\\b"), "")
+                        .replace(Regex("[^A-Za-z0-9' -]"), " ").replace(Regex("\\s+"), " ").trim()
+                    if (clean.length < 2) continue
+                    val suggestUrl = "https://api.redgifs.com/v2/search/suggest?query=" +
+                        java.net.URLEncoder.encode(clean, "UTF-8")
+                    val suggestions = getJsonArray(suggestUrl, token)
+                    val best = (0 until suggestions.length()).mapNotNull { i ->
+                        val item = suggestions.optJSONObject(i) ?: return@mapNotNull null
+                        val text = item.optString("text").trim()
+                        val count = item.optInt("gifs", 0)
+                        if (text.isNotBlank() && count > 0) Pair(text, count) else null
+                    }.maxByOrNull { it.second }?.first
+                    if (!best.isNullOrBlank()) resolvedTags.add(best)
+                }
+                val searchText = if (resolvedTags.isNotEmpty()) resolvedTags.joinToString("+")
+                    else rawParts.take(3).joinToString("+")
+                if (searchText.isBlank()) throw IllegalStateException("No searchable tags were selected")
+                val encoded = java.net.URLEncoder.encode(searchText, "UTF-8")
+                val result = getJson("https://api.redgifs.com/v2/gifs/search?search_text=" + encoded + "&order=trending&count=40&page=1", token)
+                val gifs = result.optJSONArray("gifs") ?: org.json.JSONArray()
                 val urls = org.json.JSONArray()
+                val seen = hashSetOf<String>()
                 for (i in 0 until gifs.length()) {
                     val media = gifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
                     val url = media.optString("hd").ifBlank { media.optString("sd") }
-                    if (url.startsWith("https://")) urls.put(url)
+                    if (url.startsWith("https://") && seen.add(url)) urls.put(url)
                 }
                 runOnUiThread {
                     if (requestId == activeGoogleSearchRequest) {
-                        if (urls.length() > 0) sendGoogleImageCandidates(urls.toString(), requestId)
-                        else sendGoogleImageResult("", requestId)
+                        if (urls.length() > 0) {
+                            sendGoogleImageCandidates(urls.toString(), requestId)
+                            if (::webView.isInitialized) {
+                                val msg = org.json.JSONObject.quote("Found " + urls.length() + " GIFs · tags: " + searchText)
+                                webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
+                            }
+                        } else sendGoogleImageResult("", requestId)
                     }
                 }
             } catch (e: Exception) {
@@ -83,13 +115,31 @@ class MainActivity : Activity() {
                     if (requestId == activeGoogleSearchRequest) {
                         sendGoogleImageResult("", requestId)
                         if (::webView.isInitialized) {
-                            val msg = org.json.JSONObject.quote("RedGIFs: " + (e.message ?: "ошибка сети"))
+                            val msg = org.json.JSONObject.quote("RedGIFs search failed: " + (e.message ?: "network error"))
                             webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
                         }
                     }
                 }
             }
         }.start()
+    }
+
+    private fun getJsonArray(url: String, bearer: String): org.json.JSONArray {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.requestMethod = "GET"
+            c.connectTimeout = 15000
+            c.readTimeout = 20000
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
+            c.setRequestProperty("Accept", "application/json")
+            c.setRequestProperty("Referer", "https://www.redgifs.com/")
+            c.setRequestProperty("Authorization", "Bearer " + bearer)
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val body = stream.bufferedReader().use { it.readText() }
+            if (code !in 200..299) throw IllegalStateException("Tag suggestions HTTP " + code)
+            return org.json.JSONArray(body)
+        } finally { c.disconnect() }
     }
 
     private fun startHiddenAdultMediaSearch(url: String) {
