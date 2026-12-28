@@ -39,6 +39,28 @@ class MainActivity : Activity() {
             scheduleKillboard(enabled)
             if (enabled && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4102)
         }
+
+        @JavascriptInterface fun gameInfo(path: String, server: String): String {
+            val host = when (server.lowercase()) {
+                "west" -> "https://gameinfo.albiononline.com/api/gameinfo"
+                "east" -> "https://gameinfo-sgp.albiononline.com/api/gameinfo"
+                else -> "https://gameinfo-ams.albiononline.com/api/gameinfo"
+            }
+            if (!path.startsWith("/") || path.contains("..")) return """{"error":"Invalid API path"}"""
+            val connection = (java.net.URL(host + path).openConnection() as java.net.HttpURLConnection)
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("User-Agent", "AlbionCraftAndroid/1.3")
+            return try {
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                if (code in 200..299) body else """{"error":"HTTP $code"}"""
+            } catch (e: Exception) {
+                """{"error":${org.json.JSONObject.quote(e.message ?: "Network error")}}"""
+            } finally { connection.disconnect() }
+        }
     }
 
     private val enhancements = """
@@ -456,7 +478,6 @@ class MainActivity : Activity() {
               <div class="kb-muted">Персональные убийства, смерти и оценка стоимости предметов</div>
               <div class="kb-row">
                 <select id="kbServer"><option value="europe">Europe</option><option value="west">West</option><option value="east">East</option></select>
-                <select id="kbCity"><option>Caerleon</option><option>Bridgewatch</option><option>Fort Sterling</option><option>Lymhurst</option><option>Martlock</option><option>Thetford</option><option>Brecilien</option><option>Black Market</option></select>
                 <input id="kbPlayer" placeholder="Имя персонажа">
                 <button id="kbSearch">Найти</button>
               </div>
@@ -498,13 +519,19 @@ class MainActivity : Activity() {
               const saved = JSON.parse(localStorage.getItem('albionKbPlayer') || 'null');
               if (saved) { player=saved; $('kbServer').value=saved.server||'europe'; $('kbPlayer').value=saved.name||''; }
               $('kbNotify').checked=localStorage.getItem('albionKbNotify')==='1';
-              $('kbCity').value=localStorage.getItem('albionKbCity')||'Caerleon';
             } catch (_) {}
             const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
             const api = () => gameHosts[$('kbServer').value] || gameHosts.europe;
             async function getJson(url) {
-              const res = await fetch(url,{cache:'no-store'});
-              if(!res.ok) throw new Error('HTTP '+res.status);
+              const marker="/api/gameinfo", at=url.indexOf(marker);
+              if(at>=0 && window.AlbionBridge) {
+                const raw=window.AlbionBridge.gameInfo(url.slice(at+marker.length),$("kbServer").value);
+                const data=JSON.parse(raw);
+                if(data && data.error) throw new Error(data.error);
+                return data;
+              }
+              const res=await fetch(url,{cache:"no-store"});
+              if(!res.ok)throw new Error("HTTP "+res.status);
               return res.json();
             }
             $('kbSearch').onclick = async () => {
@@ -513,7 +540,7 @@ class MainActivity : Activity() {
               $('kbStatus').textContent='Ищу персонажа…'; $('kbMatches').innerHTML='';
               try {
                 const list=await getJson(api()+'/search?q='+encodeURIComponent(q));
-                const players=(Array.isArray(list)?list:[]).filter(x=>x.Type==='player'||x.type==='player'||x.Id);
+                const players=(Array.isArray(list)?list:[]).filter(x=>{const t=String(x.Type||x.type||'').toLowerCase();return (t==='player'||x.PlayerId||x.playerId)&&(x.Id||x.id||x.PlayerId||x.playerId);});
                 if(!players.length){$('kbStatus').textContent='Персонажи не найдены.';return;}
                 $('kbMatches').innerHTML=players.slice(0,12).map((p,i)=>'<div class="kb-row"><button data-kb-p="'+i+'">'+esc(p.Name||p.name||'Без имени')+'</button><span class="kb-muted">'+esc(p.GuildName||'')+' '+esc(p.AllianceName||'')+'</span></div>').join('');
                 $('kbMatches').querySelectorAll('[data-kb-p]').forEach(b=>b.onclick=()=>selectPlayer(players[+b.dataset.kbP]));
@@ -542,15 +569,15 @@ class MainActivity : Activity() {
               const unique=[...new Set(ids.filter(Boolean))];
               if(!unique.length)return {};
               const region=$('kbServer').value;
-              const host=region+'.albion-online-data.com';
+              const host=(region==='west'?'west':region==='east'?'east':'europe')+'.albion-online-data.com';
               const map={};
               for(let i=0;i<unique.length;i+=80){
                 const chunk=unique.slice(i,i+80);
                 try{
-                  const rows=await getJson('https://'+host+'/api/v2/stats/prices/'+chunk.map(encodeURIComponent).join(',')+'.json?locations='+encodeURIComponent($('kbCity').value)+'&qualities=1,2,3,4,5');
+                  const rows=await getJson('https://'+host+'/api/v2/stats/prices/'+chunk.map(encodeURIComponent).join(',')+'.json?qualities=1,2,3,4,5');
                   (Array.isArray(rows)?rows:[]).forEach(r=>{
                     const p=Number(r.sell_price_min||r.buy_price_max||0);
-                    if(p>0 && r.city===$('kbCity').value && (!map[r.item_id]||p<map[r.item_id]))map[r.item_id]=p;
+                    if(p>0 && (!map[r.item_id]||p<map[r.item_id]))map[r.item_id]=p;
                   });
                 }catch(_){}
               }
@@ -610,7 +637,6 @@ class MainActivity : Activity() {
             $('kbReload').onclick=loadEvents;
             $('kbNotify').onchange=()=>{localStorage.setItem('albionKbNotify',$('kbNotify').checked?'1':'0');if(window.AlbionBridge)window.AlbionBridge.setMonitoring($('kbNotify').checked);};
             $('kbServer').onchange=()=>{if(player){player.server=$('kbServer').value;localStorage.setItem('albionKbPlayer',JSON.stringify(player));loadEvents();}};
-            $('kbCity').onchange=()=>{localStorage.setItem('albionKbCity',$('kbCity').value);};
             if(player){$('kbChosen').textContent='Персонаж: '+player.name+' · '+player.server;if(window.AlbionBridge)window.AlbionBridge.setPlayer(String(player.id),String(player.name),String(player.server));}
             if(window.AlbionBridge && $('kbNotify').checked)window.AlbionBridge.setMonitoring(true);
           })();
