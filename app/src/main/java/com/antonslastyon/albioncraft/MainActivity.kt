@@ -1,6 +1,8 @@
 package com.antonslastyon.albioncraft
 
 import android.app.Activity
+import android.app.Dialog
+import android.view.ViewGroup
 import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
@@ -31,11 +33,26 @@ class MainActivity : Activity() {
 
     inner class AlbionBridge {
         @JavascriptInterface fun openGoogleImages(query: String) {
-            try {
-                val safeQuery = if (query.isBlank()) "random art" else query.take(120)
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?tbm=isch&q=" + java.net.URLEncoder.encode(safeQuery, "UTF-8")))
-                startActivity(intent)
-            } catch (_: Exception) {}
+            runOnUiThread {
+                try {
+                    val safeQuery = if (query.isBlank()) "random art" else query.take(120)
+                    val dialog = Dialog(this@MainActivity)
+                    val searchView = WebView(this@MainActivity).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.loadsImagesAutomatically = true
+                        settings.blockNetworkImage = false
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        webViewClient = WebViewClient()
+                        webChromeClient = WebChromeClient()
+                        loadUrl("https://www.google.com/search?tbm=isch&q=" + java.net.URLEncoder.encode(safeQuery, "UTF-8"))
+                    }
+                    dialog.setContentView(searchView)
+                    dialog.setOnDismissListener { searchView.stopLoading(); searchView.destroy() }
+                    dialog.show()
+                    dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                } catch (_: Exception) {}
+            }
         }
 
         @JavascriptInterface fun setPlayer(id: String, name: String, server: String) {
@@ -531,7 +548,7 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><label style="display:block;margin:12px 0 6px">Источник изображений</label><select id="albionImageSource" style="width:100%;padding:12px;border-radius:12px;background:#17243a;color:#eef3ff;border:1px solid #607089"><option value="commons">Wikimedia Commons — тематический поиск</option><option value="flickr">LoremFlickr — случайные тематические фото</option></select><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери источник и нажми «Обновить».</div><img id="albionRandomImage" alt="Случайное изображение" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">Изображения загружаются и отображаются прямо здесь, внутри приложения. Google не предоставляет открытый API случайных картинок без ключа; браузер не открывается. Доступны художественные взрослые темы без откровенной порнографии и реальных сцен насилия. Onion-источники не подключены.</div></section>';
+            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><label style="display:block;margin:12px 0 6px">Источник изображений</label><select id="albionImageSource" style="width:100%;padding:12px;border-radius:12px;background:#17243a;color:#eef3ff;border:1px solid #607089"><option value="google">Google Картинки — прямо в приложении</option><option value="commons">Wikimedia Commons — случайные тематические фото</option><option value="flickr">LoremFlickr — случайные тематические фото</option></select><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери источник и нажми «Обновить».</div><img id="albionRandomImage" alt="Случайное изображение" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">Изображения загружаются и отображаются прямо здесь, внутри приложения. Google Картинки открываются во встроенном окне Albion Craft, не во внешнем браузере. Доступны художественные взрослые темы без откровенной порнографии и реальных сцен насилия. Onion-источники не подключены.</div></section>';
             document.body.appendChild(imagePage);
             const imageButton=imagePage.querySelector('#albionRandomRefresh');
             const imageEl=imagePage.querySelector('#albionRandomImage');
@@ -565,6 +582,12 @@ class MainActivity : Activity() {
               imageEl.onload=()=>{if(request!==imageRequest||done)return;done=true;if(imageTimeout)clearTimeout(imageTimeout);imageEl.style.display='block';imageStatus.textContent='Изображение загружено · '+theme.name;};
               imageEl.onerror=()=>fail('Этот файл не загрузился. Нажми «Обновить» для другого изображения.');
               imageTimeout=setTimeout(()=>fail('Источник долго не отвечает. Проверь соединение и попробуй другой источник.'),18000);
+              if(imageSource.value==='google'){
+                imageStatus.textContent='Открываю Google Картинки внутри Albion Craft…';
+                if(window.AlbionBridge&&window.AlbionBridge.openGoogleImages)window.AlbionBridge.openGoogleImages(theme.query);
+                else imageStatus.textContent='Не удалось открыть встроенный поиск Google.';
+                return;
+              }
               if(imageSource.value==='flickr'){
                 imageEl.src='https://loremflickr.com/1200/1600/'+encodeURIComponent(theme.flickr)+'?lock='+Date.now();
                 return;
