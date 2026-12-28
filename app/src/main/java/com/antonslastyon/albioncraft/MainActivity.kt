@@ -97,14 +97,21 @@ class MainActivity : Activity() {
                 // Search across the selected adult-site set through DuckDuckGo.
                 val domain = sourceDomain.trim().lowercase()
                     .takeIf { adultSearch && it.matches(Regex("[a-z0-9.-]{3,100}")) }
+                // Keep Google Images queries short: long keyword chains often suppress useful results.
+                val compactQuery = q
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                    .split(" ")
+                    .take(5)
+                    .joinToString(" ")
                 val siteQuery = if (domain != null) {
-                    "site:$domain hardcore porn nude explicit adult 18+ $q"
-                } else q
+                    "site:$domain $compactQuery"
+                } else compactQuery
                 val url = if (adultSearch) {
                     // Use Google Images as an alternate provider; extract its visible image candidates
                     // in the hidden WebView, then show one selected result in the app's image/GIF panel.
                     val searchEncoded = java.net.URLEncoder.encode(
-                        if (mediaType == "gif") "$siteQuery animated gif" else siteQuery,
+                        if (mediaType == "gif") "$siteQuery gif" else siteQuery,
                         "UTF-8"
                     )
                     "https://www.google.com/search?tbm=isch&safe=off&q=$searchEncoded"
