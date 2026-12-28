@@ -6,7 +6,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import java.util.zip.GZIPInputStream
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -38,16 +37,7 @@ class MainActivity : Activity() {
         }
         setContentView(webView)
 
-        val html = assets.open("index.html.gz").use { compressed ->
-            GZIPInputStream(compressed).bufferedReader(Charsets.UTF_8).use { it.readText() }
-        }
-        webView.loadDataWithBaseURL(
-            "file:///android_asset/",
-            html,
-            "text/html",
-            "UTF-8",
-            null
-        )
+        webView.loadUrl("file:///android_asset/index.html")
     }
 
     @Deprecated("Deprecated in Android")
