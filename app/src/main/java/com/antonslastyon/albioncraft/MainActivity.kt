@@ -440,6 +440,21 @@ class MainActivity : Activity() {
             `;
             const host = document.querySelector('main') || document.querySelector('.container') || document.body;
             host.appendChild(root);
+            const nav = document.createElement('div');
+            nav.id = 'albionTopTabs';
+            nav.style.cssText = 'display:flex;gap:8px;margin:14px 18px;position:sticky;top:4px;z-index:20;background:#0b1220;padding:8px;border-radius:14px';
+            nav.innerHTML = '<button id="albionCraftTab" style="flex:1">Крафт</button><button id="albionPvpTab" style="flex:1">Киллборд</button>';
+            host.insertBefore(nav, root);
+            const originalChildren = Array.from(host.children).filter(el => el !== nav && el !== root);
+            const showPage = pvp => {
+              originalChildren.forEach(el => el.style.display = pvp ? 'none' : '');
+              root.style.display = pvp ? '' : 'none';
+              nav.querySelector('#albionCraftTab').style.opacity = pvp ? '.65' : '1';
+              nav.querySelector('#albionPvpTab').style.opacity = pvp ? '1' : '.65';
+            };
+            nav.querySelector('#albionCraftTab').onclick = () => showPage(false);
+            nav.querySelector('#albionPvpTab').onclick = () => showPage(true);
+            showPage(false);
             const $ = id => root.querySelector('#' + id);
             const gameHosts = {
               europe:'https://gameinfo-ams.albiononline.com/api/gameinfo',
