@@ -194,6 +194,9 @@ class MainActivity : Activity() {
                     googleSearchAttempt = 0
                     googleSearchWebView.stopLoading()
                     googleSearchWebView.loadUrl(gifSearchUrl(activeGifQuery, gifSearchSourceIndex))
+                } else if (activeMediaType == "gif" && !activeAdultSearch) {
+                    // Some GIF providers expose a search page instead of a direct media URL.
+                    sendGoogleImageResult(gifSearchUrl(activeGifQuery, gifSearchSourceIndex), activeGoogleSearchRequest)
                 } else {
                     sendGoogleImageResult("", activeGoogleSearchRequest)
                 }
@@ -300,15 +303,14 @@ class MainActivity : Activity() {
 
     private val enhancements = """
         (function () {
-          if (window.__albionEnhancementsInstalled) return;
-          window.__albionEnhancementsInstalled = true;
+          if (window.__albionEnhancementsInstalled === true) return;
 
           const byId = id => document.getElementById(id);
           const itemSelect = byId('item');
           const categorySelect = byId('category');
           const enchantData = window.albionEnchantedRecipes || {};
-          if (!itemSelect || !categorySelect) return;
-
+          // Calculator enhancements are optional; other tabs must initialize independently.
+          if (itemSelect && categorySelect) {
           function canonicalItemId(id) {
             if (enchantData[id]) return id;
             const special = {
@@ -684,6 +686,7 @@ class MainActivity : Activity() {
             });
 
 
+          }
           // PvP killboard tab: player lookup, kills/deaths, detailed event reports and market estimates.
           (function installKillboard() {
             if (byId('killboardTab')) return;
@@ -934,6 +937,10 @@ class MainActivity : Activity() {
                 clipEl.src=url;clipEl.loop=true;clipEl.muted=true;clipEl.autoplay=true;clipEl.controls=true;clipEl.playsInline=true;
                 clipEl.style.display='block';clipEl.load();
                 clipEl.play().then(()=>{if(requestId===imageRequest)imageStatus.textContent='Анимация воспроизводится';}).catch(()=>{if(requestId===imageRequest)imageStatus.textContent='Нажми Play для запуска анимации';});
+              }else if(mediaMode==='gif' && !/\.(gif|webp)([?#]|$)/i.test(url)){
+                lastExternalUrl=url;
+                openSourceButton.style.display='inline-flex';
+                imageStatus.textContent='Найден каталог GIF. Нажми «Открыть источник», чтобы посмотреть анимации.';
               }else{
                 imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF загружен':'Фото загружено')+' · источник: '+(adultSource.value||'поиск');};
                 imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Прямая ссылка не загрузилась. Нажми «Найти» для другого результата.';};
@@ -1143,52 +1150,82 @@ class MainActivity : Activity() {
             if(window.AlbionBridge && $('kbNotify').checked)window.AlbionBridge.setMonitoring(true);
           })();
 
-          // Select the requested enchantment only when the game-data catalog has a real recipe.
-          populateEnchantments();
-          render();
-          window.setTimeout(refreshQuotes, 1200);
+          // Finalize calculator-only enhancements only when its required fields exist.
+          if (itemSelect && categorySelect) {
+            populateEnchantments();
+            render();
+            window.setTimeout(refreshQuotes, 1200);
+          }
+          window.__albionEnhancementsInstalled = true;
         })();
     """.trimIndent()
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun createNativeNavigation(): LinearLayout {
+        val buttons = linkedMapOf<String, Button>()
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            setBackgroundColor(android.graphics.Color.rgb(17, 28, 47))
-            elevation = dp(12).toFloat()
+            setPadding(dp(7), dp(6), dp(7), dp(6))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(22).toFloat()
+                setColor(android.graphics.Color.rgb(24, 38, 60))
+                setStroke(dp(1), android.graphics.Color.rgb(78, 96, 122))
+            }
+            elevation = dp(14).toFloat()
         }
-        fun addTab(label: String, page: String, active: Boolean = false) {
+
+        fun selectPage(page: String) {
+            buttons.forEach { (key, button) ->
+                val active = key == page
+                button.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    if (active) android.graphics.Color.rgb(217, 173, 85)
+                    else android.graphics.Color.rgb(45, 62, 88)
+                )
+                button.setTextColor(
+                    if (active) android.graphics.Color.rgb(23, 32, 51)
+                    else android.graphics.Color.WHITE
+                )
+            }
+        }
+
+        fun addTab(label: String, page: String) {
             val button = Button(this).apply {
                 text = label
                 isAllCaps = false
                 textSize = 13f
-                setTextColor(if (active) android.graphics.Color.rgb(23, 32, 51) else android.graphics.Color.WHITE)
+                minHeight = dp(44)
+                minimumHeight = dp(44)
+                setPadding(dp(8), 0, dp(8), 0)
                 backgroundTintList = android.content.res.ColorStateList.valueOf(
-                    if (active) android.graphics.Color.rgb(217, 173, 85) else android.graphics.Color.rgb(38, 54, 79)
+                    android.graphics.Color.rgb(45, 62, 88)
                 )
-                minHeight = dp(46)
-                minimumHeight = dp(46)
+                setTextColor(android.graphics.Color.WHITE)
                 setOnClickListener {
+                    selectPage(page)
                     if (::webView.isInitialized) {
+                        val safePage = org.json.JSONObject.quote(page)
                         webView.evaluateJavascript("""
-window.__albionPendingPage='$page';
-if (typeof window.__albionShowPage === 'function') {
-  window.__albionShowPage('$page');
-}
-""".trimIndent(), null)
+                            window.__albionPendingPage=$safePage;
+                            if (typeof window.__albionShowPage === 'function') {
+                                window.__albionShowPage($safePage);
+                            }
+                        """.trimIndent(), null)
                     }
                 }
             }
-            bar.addView(button, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
-                setMargins(dp(4), 0, dp(4), 0)
+            buttons[page] = button
+            bar.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                setMargins(dp(3), 0, dp(3), 0)
             })
         }
-        addTab("Калькулятор", "craft", true)
+
+        addTab("Калькулятор", "craft")
         addTab("Киллборд", "pvp")
         addTab("Картинка", "image")
+        selectPage("craft")
         return bar
     }
 
@@ -1284,10 +1321,11 @@ if (typeof window.__albionShowPage === 'function') {
         ))
         container.addView(webView, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        ).apply { topMargin = dp(62) })
+        ).apply { topMargin = dp(76) })
+        val navigationWidth = minOf(dp(440), resources.displayMetrics.widthPixels - dp(24))
         container.addView(createNativeNavigation(), FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, dp(58), Gravity.TOP
-        ))
+            navigationWidth, dp(60), Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ).apply { topMargin = dp(7) })
         setContentView(container)
         webView.addJavascriptInterface(AlbionBridge(), "AlbionBridge")
         webView.loadUrl("file:///android_asset/index.html")
