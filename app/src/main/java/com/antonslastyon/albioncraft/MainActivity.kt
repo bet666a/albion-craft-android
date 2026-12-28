@@ -65,10 +65,40 @@ class MainActivity : Activity() {
                 val token = getJson("https://api.redgifs.com/v2/auth/temporary").optString("token")
                 if (token.isBlank()) throw IllegalStateException("Temporary token missing")
 
-                // RedGIFs search indexes tags, not long natural-language prompts.
-                // Resolve each selected filter through the site's own tag-suggestion API,
-                // then combine up to three real tags as supported by RedGIFs.
-                val rawParts = query.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                // Actress mode uses the creator feed endpoint; normal mode resolves filters
+                // to RedGIFs tags because its GIF search does not understand long prose prompts.
+                val actressMode = query.startsWith("ACTRESS|")
+                val searchInput = if (actressMode) query.removePrefix("ACTRESS|").trim() else query
+                if (actressMode) {
+                    val username = searchInput.lowercase()
+                        .replace(Regex("[^a-z0-9]+"), "")
+                    if (username.isNotBlank()) {
+                        try {
+                            val creator = getJson("https://api.redgifs.com/v2/users/" + username + "/search?order=recent&count=40&page=1", token)
+                            val creatorGifs = creator.optJSONArray("gifs") ?: org.json.JSONArray()
+                            val creatorUrls = org.json.JSONArray()
+                            val creatorSeen = hashSetOf<String>()
+                            for (i in 0 until creatorGifs.length()) {
+                                val media = creatorGifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
+                                val url = media.optString("hd").ifBlank { media.optString("sd") }
+                                if (url.startsWith("https://") && creatorSeen.add(url)) creatorUrls.put(url)
+                            }
+                            if (creatorUrls.length() > 0) {
+                                runOnUiThread {
+                                    if (requestId == activeGoogleSearchRequest) {
+                                        sendGoogleImageCandidates(creatorUrls.toString(), requestId)
+                                        if (::webView.isInitialized) {
+                                            val msg = org.json.JSONObject.quote("Creator: " + searchInput + " · " + creatorUrls.length() + " GIFs")
+                                            webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
+                                        }
+                                    }
+                                }
+                                return@Thread
+                            }
+                        } catch (_: Exception) { /* Try exact name as a searchable tag below. */ }
+                    }
+                }
+                val rawParts = searchInput.split(",").map { it.trim() }.filter { it.isNotBlank() }
                 val resolvedTags = linkedSetOf<String>()
                 for (part in rawParts) {
                     if (resolvedTags.size >= 3) break
