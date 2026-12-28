@@ -36,8 +36,8 @@ class MainActivity : Activity() {
                 googleSearchWebView.stopLoading()
                 val q = if (query.isBlank()) "random photography" else query.take(180)
                 val searchQuery = when (mediaType) {
-                    "gif" -> "$q animated GIF"
-                    "video" -> q
+                    "gif" -> "$q animated GIF filetype:gif"
+                    "video" -> "$q video"
                     else -> q
                 }
                 val searchMode = if (mediaType == "video") "tbm=vid" else "tbm=isch&udm=2"
@@ -54,17 +54,43 @@ class MainActivity : Activity() {
         if (requestId != activeGoogleSearchRequest) return
         val script = """
             (function(){
-              const urls = window.__albionMediaType === 'video'
-                ? Array.from(document.querySelectorAll('a[href]')).map(a => a.href)
-                    .filter(u => /youtube\.com\/watch|youtu\.be\//i.test(u))
-                : Array.from(document.images)
-                    .filter(i => i.complete && i.naturalWidth >= 90 && i.naturalHeight >= 70)
-                    .map(i => i.currentSrc || i.src)
-                    .filter(u => /^https:\/\//i.test(u) &&
-                      (/gstatic\.com\/images|googleusercontent\.com/i.test(u)) &&
-                      !/logo|icon|avatar|profile/i.test(u));
-              const unique = Array.from(new Set(urls));
-              GoogleImageBridge.onCandidates(JSON.stringify(unique));
+              const isVideo = window.__albionMediaType === 'video';
+              let urls = [];
+              if (isVideo) {
+                urls = Array.from(document.querySelectorAll('a[href]'))
+                  .map(a => a.href)
+                  .map(u => {
+                    try {
+                      const x = new URL(u);
+                      if (x.hostname.includes('youtube.com') && x.pathname === '/watch') return 'https://www.youtube.com/watch?v=' + x.searchParams.get('v');
+                      if (x.hostname === 'youtu.be') return 'https://www.youtube.com/watch?v=' + x.pathname.slice(1);
+                    } catch(e) {}
+                    return '';
+                  }).filter(Boolean);
+              } else if (window.__albionMediaType === 'gif') {
+                urls = Array.from(document.querySelectorAll('img'))
+                  .filter(i => i.naturalWidth >= 80 && i.naturalHeight >= 60)
+                  .map(i => {
+                    const a = i.closest('a[href]');
+                    if (a) {
+                      try {
+                        const u = new URL(a.href, location.href);
+                        const original = u.searchParams.get('imgurl') || u.searchParams.get('mediaurl');
+                        if (original && /\\.gif([?#]|$)/i.test(original)) return original;
+                      } catch(e) {}
+                    }
+                    const src = i.currentSrc || i.src || i.getAttribute('data-src') || '';
+                    return /\\.gif([?#]|$)/i.test(src) ? src : '';
+                  }).filter(u => /^https:\\/\\//i.test(u));
+              } else {
+                urls = Array.from(document.images)
+                  .filter(i => i.complete && i.naturalWidth >= 90 && i.naturalHeight >= 70)
+                  .map(i => i.currentSrc || i.src)
+                  .filter(u => /^https:\\/\\//i.test(u) &&
+                    (/gstatic\\.com\\/images|googleusercontent\\.com/i.test(u)) &&
+                    !/logo|icon|avatar|profile/i.test(u));
+              }
+              GoogleImageBridge.onCandidates(JSON.stringify(Array.from(new Set(urls))));
             })();
         """.trimIndent()
         view.evaluateJavascript(script, null)
