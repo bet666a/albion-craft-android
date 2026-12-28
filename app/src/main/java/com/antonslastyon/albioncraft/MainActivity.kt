@@ -49,8 +49,8 @@ class MainActivity : Activity() {
               const urls = Array.from(document.images)
                 .filter(i => i.complete && i.naturalWidth >= 90 && i.naturalHeight >= 70)
                 .map(i => i.currentSrc || i.src)
-                .filter(u => /^https:\\/\\//i.test(u) &&
-                  (/gstatic\\.com\\/images|googleusercontent\\.com/i.test(u)) &&
+                .filter(u => /^https:\/\//i.test(u) &&
+                  (/gstatic\.com\/images|googleusercontent\.com/i.test(u)) &&
                   !/logo|icon|avatar|profile/i.test(u));
               const unique = Array.from(new Set(urls));
               GoogleImageBridge.onCandidates(JSON.stringify(unique));
