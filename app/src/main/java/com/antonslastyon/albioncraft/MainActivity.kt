@@ -101,13 +101,13 @@ class MainActivity : Activity() {
                     "site:$domain hardcore porn nude explicit adult 18+ $q"
                 } else q
                 val url = if (adultSearch) {
-                    val gifFilter = if (mediaType == "gif")
-                        "&qft=%2Bfilterui%3Aphoto-animatedgif" else ""
+                    // Use Google Images as an alternate provider; extract its visible image candidates
+                    // in the hidden WebView, then show one selected result in the app's image/GIF panel.
                     val searchEncoded = java.net.URLEncoder.encode(
                         if (mediaType == "gif") "$siteQuery animated gif" else siteQuery,
                         "UTF-8"
                     )
-                    "https://www.bing.com/images/search?q=$searchEncoded&form=HDRSC2&first=1&tsc=ImageBasicHover$gifFilter&adlt_set=off&safesearch=off"
+                    "https://www.google.com/search?tbm=isch&safe=off&q=$searchEncoded"
                 } else when (mediaType) {
                     "gif" -> {
                         activeGifQuery = q
