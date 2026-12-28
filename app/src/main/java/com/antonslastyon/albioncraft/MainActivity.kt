@@ -217,17 +217,19 @@ class MainActivity : Activity() {
                 const html = document.documentElement ? document.documentElement.innerHTML : '';
                 (html.match(/https?:\/\/[^"'\s<>]+?\.(?:jpe?g|png|webp|avif|gif|mp4|webm)(?:\?[^"'\s<>]*)?/gi) || []).forEach(add);
               }
-              const unique = Array.from(new Set(found));
+              document.querySelectorAll('[data-iurl],[data-ou],[data-fullres]').forEach(el => {
+                ['data-iurl','data-ou','data-fullres'].forEach(k => add(el.getAttribute(k)));
+              });
+              const unique = Array.from(new Set(found)).filter(u => {
+                try { const x=new URL(u); return !/google\\.com|gstatic\\.com|googleusercontent\\.com|bing\\.com|microsoft\\.com/i.test(x.hostname) && !/\\.(?:svg|ico)(?:[?#]|$)/i.test(x.href); }
+                catch(e) { return false; }
+              });
               const filtered = type === 'gif'
-                ? unique.filter(u => /\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u) ||
-                    (isNudeVista && !/\.(?:jpe?g|png|avif)(?:[?#]|$)/i.test(u) &&
-                     !/nudevista\.com\/(?:assets|static|images)\//i.test(u)))
+                ? unique.filter(u => /\\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u))
                 : type === 'video'
-                  ? unique.filter(u => /youtube\.com\/watch|youtu\.be|\.(?:mp4|webm)(?:[?#]|$)/i.test(u) ||
-                      !/bing\.com|microsoft\.com|google\.com/i.test(new URL(u).hostname))
-                  : unique.filter(u => /\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(u) ||
-                      !/bing\.com|microsoft\.com|google\.com/i.test(new URL(u).hostname));
-              GoogleImageBridge.onCandidates(JSON.stringify(filtered.slice(0, 100)));
+                  ? unique.filter(u => /\\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
+                  : unique.filter(u => /\\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(u) || /\\.(?:php|ashx)(?:[?#]|$)/i.test(u));
+              GoogleImageBridge.onCandidates(JSON.stringify(filtered.slice(0, 40)));
             })();
         """.trimIndent()
         view.evaluateJavascript(script, null)
@@ -242,14 +244,22 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun sendGoogleImageCandidates(json: String, requestId: Int) {
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                val safeJson = org.json.JSONObject.quote(json)
+                webView.evaluateJavascript("window.__albionGoogleImageCandidates && window.__albionGoogleImageCandidates($safeJson,$requestId)", null)
+            }
+        }
+    }
+
     inner class GoogleImageBridge {
         @JavascriptInterface fun onCandidates(json: String) {
             runOnUiThread {
                 val candidates = try { org.json.JSONArray(json) } catch (_: Exception) { org.json.JSONArray() }
                 if (candidates.length() > 0) {
                     val requestId = activeGoogleSearchRequest
-                    val index = java.util.Random().nextInt(candidates.length())
-                    sendGoogleImageResult(candidates.optString(index), requestId)
+                    sendGoogleImageCandidates(candidates.toString(), requestId)
                 } else if (googleSearchAttempt++ < 3) {
                     val requestId = activeGoogleSearchRequest
                     googleSearchHandler.postDelayed({
@@ -1373,7 +1383,10 @@ class MainActivity : Activity() {
                                       <button id="adultSearchNow" style="width:100%;padding:16px;background:#d9ad55;color:#172033;font-weight:bold;font-size:18px">дрочить!</button>
                                       <div id="adultStatus" style="margin:12px 0;color:#aab8cc">Сначала подтверди возраст 18+.</div>
                                       <div id="adultPrompt" style="padding:12px;background:#17243a;border-radius:10px;overflow-wrap:anywhere">Здесь появится случайный запрос.</div>
-                                      <div style="min-height:220px;margin-top:14px;display:flex;align-items:center;justify-content:center;background:#080e18;border-radius:14px;overflow:hidden"><img id="adultFallbackResult" style="display:none;max-width:100%;max-height:70vh;object-fit:contain"></div>
+                                      <div style="min-height:220px;margin-top:14px;display:flex;align-items:center;justify-content:center;background:#080e18;border-radius:14px;overflow:hidden">
+                                        <img id="adultFallbackResult" style="display:none;max-width:100%;max-height:70vh;object-fit:contain">
+                                        <video id="adultVideoResult" controls playsinline loop style="display:none;max-width:100%;max-height:70vh"></video>
+                                      </div>
                                       <div id="adultGate" style="position:fixed;inset:0;z-index:100000;background:#000e;display:flex;align-items:center;justify-content:center;padding:20px"><div style="max-width:400px;background:#17243a;border:1px solid #52617a;border-radius:18px;padding:22px"><h2>Только 18+</h2><p>Подтверди, что тебе исполнилось 18 лет.</p><button id="adultConfirm" style="width:100%;padding:14px;background:#d9ad55;color:#172033">Мне есть 18 лет</button></div></div>
                                     `;
                                     const sites = ['pornhub.com','xvideos.com','xnxx.com','xhamster.com','redtube.com','youporn.com','tube8.com','spankbang.com','motherless.com','eporner.com','tnaflix.com','porn.com','porntrex.com','thumbzilla.com','hclips.com','sex.com','xgroovy.com','vporn.com','porndig.com','pornone.com','beeg.com','drtuber.com','nuvid.com','keezmovies.com','fapello.com','faphouse.com','fapnation.com','adultempire.com','bangbros.com','brazzers.com','realitykings.com','naughtyamerica.com','teamskeet.com','digitalplayground.com','wicked.com','evilangel.com','fakehub.com','julesjordan.com','mofos.com','nubiles.net','vixen.com','tushy.com','blacked.com','deeper.com','slayed.com','girlsway.com','lesbea.com','pornhd.com','pornmd.com','pornhd3x.com','fux.com','xvideos.red','pornrabbit.com','pornhits.com','sexvid.xxx','pornheed.com','nudevista.com','xvideos2.com','pornflip.com','porn300.com'];
@@ -1396,13 +1409,33 @@ class MainActivity : Activity() {
                                       const query=prompt;
                                       const requestId=(window.__adultReq=(window.__adultReq||0)+1);
                                       const result=$('adultFallbackResult');
-                                      result.style.display='none'; result.removeAttribute('src');
+                                      clearMedia(); mediaCandidates=[]; mediaIndex=0;
+                                      const video=$('adultVideoResult');
+                                      let mediaCandidates=[], mediaIndex=0, mediaTimer=null;
+                                      const clearMedia=()=>{clearTimeout(mediaTimer);result.onload=null;result.onerror=null;video.onerror=null;video.onloadeddata=null;result.style.display='none';video.style.display='none';result.removeAttribute('src');video.pause();video.removeAttribute('src');video.load();};
+                                      const tryNextMedia=()=>{
+                                        clearTimeout(mediaTimer);
+                                        if(mediaIndex>=mediaCandidates.length){$('adultStatus').textContent='Ссылки найдены, но не загрузились. Нажми «дрочить!» для нового поиска.';return;}
+                                        const url=mediaCandidates[mediaIndex++];
+                                        clearMedia();
+                                        const isVideo=/\\.(?:mp4|webm)(?:[?#]|$)/i.test(url);
+                                        const isGif=/\\.gif(?:[?#]|$)/i.test(url);
+                                        $('adultStatus').textContent='Проверяю файл '+mediaIndex+' из '+mediaCandidates.length+'…';
+                                        if(isVideo){video.onloadeddata=()=>{$('adultStatus').textContent='Анимация загружена';video.play().catch(()=>{});};video.onerror=tryNextMedia;video.src=url;video.style.display='block';}
+                                        else {result.onload=()=>{$('adultStatus').textContent=(isGif?'GIF загружен':'Фото загружено');};result.onerror=tryNextMedia;result.src=url;result.style.display='block';}
+                                        mediaTimer=setTimeout(tryNextMedia,12000);
+                                      };
                                       window.__albionGoogleImageResult=function(url,returnedId){
                                         if(returnedId!==requestId)return;
-                                        if(!url){$('adultStatus').textContent='Не удалось извлечь изображение из результатов. Нажми «дрочить!» ещё раз.';return;}
-                                        result.onload=function(){$('adultStatus').textContent='Изображение найдено на '+domain;};
-                                        result.onerror=function(){$('adultStatus').textContent='Сайт не разрешил загрузку файла. Попробуй ещё раз.';};
-                                        result.src=url; result.style.display='block';
+                                        if(!url){$('adultStatus').textContent='Поиск не вернул файл. Попробуй ещё раз.';return;}
+                                        mediaCandidates=[url];mediaIndex=0;tryNextMedia();
+                                      };
+                                      window.__albionGoogleImageCandidates=function(json,returnedId){
+                                        if(returnedId!==requestId)return;
+                                        try{mediaCandidates=JSON.parse(json)||[];}catch(e){mediaCandidates=[];}
+                                        mediaIndex=0;
+                                        if(!mediaCandidates.length){$('adultStatus').textContent='Поиск не вернул прямых ссылок на файлы.';return;}
+                                        tryNextMedia();
                                       };
                                       if(window.AlbionBridge && window.AlbionBridge.searchGoogleImage) window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domain+'|'+query,mode,requestId);
                                       else { $('adultStatus').textContent='Поиск недоступен: Android-мост не подключён.'; }
