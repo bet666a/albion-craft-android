@@ -26,15 +26,21 @@ class MainActivity : Activity() {
     private var activeGoogleSearchRequest = 0
     private var googleSearchAttempt = 0
 
-    private fun startGoogleImageSearch(query: String, requestId: Int) {
+    private fun startGoogleImageSearch(query: String, mediaType: String, requestId: Int) {
         runOnUiThread {
             activeGoogleSearchRequest = requestId
             googleSearchAttempt = 0
             try {
                 googleSearchWebView.stopLoading()
                 val q = if (query.isBlank()) "random photography" else query.take(180)
-                val url = "https://www.google.com/search?tbm=isch&udm=2&safe=off&q=" +
-                    java.net.URLEncoder.encode(q, "UTF-8")
+                val searchQuery = when (mediaType) {
+                    "gif" -> "$q animated GIF"
+                    "video" -> q
+                    else -> q
+                }
+                val searchMode = if (mediaType == "video") "tbm=vid" else "tbm=isch&udm=2"
+                val url = "https://www.google.com/search?$searchMode&safe=off&q=" +
+                    java.net.URLEncoder.encode(searchQuery, "UTF-8")
                 googleSearchWebView.loadUrl(url)
             } catch (_: Exception) {
                 sendGoogleImageResult("", requestId)
@@ -46,12 +52,15 @@ class MainActivity : Activity() {
         if (requestId != activeGoogleSearchRequest) return
         val script = """
             (function(){
-              const urls = Array.from(document.images)
-                .filter(i => i.complete && i.naturalWidth >= 90 && i.naturalHeight >= 70)
-                .map(i => i.currentSrc || i.src)
-                .filter(u => /^https:\/\//i.test(u) &&
-                  (/gstatic\.com\/images|googleusercontent\.com/i.test(u)) &&
-                  !/logo|icon|avatar|profile/i.test(u));
+              const urls = window.__albionMediaType === 'video'
+                ? Array.from(document.querySelectorAll('a[href]')).map(a => a.href)
+                    .filter(u => /youtube\.com\/watch|youtu\.be\//i.test(u))
+                : Array.from(document.images)
+                    .filter(i => i.complete && i.naturalWidth >= 90 && i.naturalHeight >= 70)
+                    .map(i => i.currentSrc || i.src)
+                    .filter(u => /^https:\/\//i.test(u) &&
+                      (/gstatic\.com\/images|googleusercontent\.com/i.test(u)) &&
+                      !/logo|icon|avatar|profile/i.test(u));
               const unique = Array.from(new Set(urls));
               GoogleImageBridge.onCandidates(JSON.stringify(unique));
             })();
@@ -99,8 +108,9 @@ class MainActivity : Activity() {
     }
 
     inner class AlbionBridge {
-        @JavascriptInterface fun searchGoogleImage(query: String, requestId: Int) {
-            startGoogleImageSearch(query, requestId)
+        @JavascriptInterface fun searchGoogleImage(query: String, mediaType: String, requestId: Int) {
+            googleSearchWebView.evaluateJavascript("window.__albionMediaType=" + org.json.JSONObject.quote(mediaType), null)
+            startGoogleImageSearch(query, mediaType, requestId)
         }
 
         @JavascriptInterface fun setPlayer(id: String, name: String, server: String) {
@@ -596,54 +606,75 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная фотография</h2><button id="albionRandomRefresh">Новая фотография</button></div><div style="font-size:13px;color:#aab8cc;margin-bottom:8px">Источник: Google Картинки · изображение показывается ниже, в приложении</div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Тема: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери тему и нажми «Новая фотография».</div><div id="albionPhotoFrame" style="width:100%;min-height:260px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden"><img id="albionRandomImage" alt="Одна случайная фотография по выбранной теме" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain"></div><div style="font-size:11px;color:#8998ad;margin-top:10px">Google ищет одну случайную фотографию по выбранной теме. На уровне 18+ — художественная эротическая фотография совершеннолетних: boudoir, lingerie и fine-art nude; изображения показываются здесь, без перехода в браузер.</div></section>';
+            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайный контент</h2><button id="albionRandomRefresh">Найти</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionMediaControls" style="display:none;margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.06)"><div style="font-weight:700;margin-bottom:10px">Настройки 18+</div><label style="display:block;margin-bottom:8px">Тематика</label><select id="albionAdultTheme" style="width:100%;padding:12px;border-radius:12px;background:#17243a;color:#fff;border:1px solid #66758b"><option value="adult glamour photography">Гламурная эротика</option><option value="adult boudoir photography">Boudoir / будуар</option><option value="adult lingerie fashion photography">Нижнее бельё / lingerie</option><option value="adult artistic nude fine art photography">Художественная ню-фотография</option><option value="adult sensual romantic photography">Чувственная романтическая съёмка</option><option value="adult cosplay glamour photography">Косплей 18+</option></select><div style="margin:14px 0 8px;font-weight:600">Формат</div><div style="display:flex;gap:8px"><button type="button" class="albionMediaMode active" data-mode="image" style="flex:1">Фото</button><button type="button" class="albionMediaMode" data-mode="gif" style="flex:1">GIF</button><button type="button" class="albionMediaMode" data-mode="video" style="flex:1">Видео</button></div><div style="font-size:12px;color:#aab8cc;margin-top:10px">Показывается один случайный результат прямо в этой вкладке.</div></div><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Найти».</div><div id="albionPhotoFrame" style="width:100%;min-height:260px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden"><img id="albionRandomImage" alt="Случайный контент" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain"><iframe id="albionRandomVideo" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="display:none;width:100%;aspect-ratio:16/9;border:0"></iframe></div><div id="albionAdultModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:22px"><div style="width:100%;max-width:420px;background:#17243a;border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:22px;box-shadow:0 20px 60px #000"><h2 style="margin:0 0 12px">Раздел 18+</h2><p style="color:#c2ccda">Подтверди, что тебе исполнилось 18 лет. Здесь доступны только легальные материалы с совершеннолетними участниками.</p><div style="display:flex;gap:10px;margin-top:20px"><button id="albionAdultCancel" style="flex:1">Отмена</button><button id="albionAdultConfirm" style="flex:1">Мне 18+</button></div></div></div><div style="font-size:11px;color:#8998ad;margin-top:10px">Для GIF используется поиск анимированных изображений, для видео — видеорезультаты Google. Доступность зависит от источника и сети.</div></section>';
             document.body.appendChild(imagePage);
             const imageButton=imagePage.querySelector('#albionRandomRefresh');
             const imageEl=imagePage.querySelector('#albionRandomImage');
+            const videoEl=imagePage.querySelector('#albionRandomVideo');
             const imageStatus=imagePage.querySelector('#albionRandomStatus');
             const imageLevel=imagePage.querySelector('#albionImageLevel');
             const imageLevelText=imagePage.querySelector('#albionImageLevelText');
             const ageCheck=imagePage.querySelector('#albionAgeCheck');
+            const adultModal=imagePage.querySelector('#albionAdultModal');
+            const adultControls=imagePage.querySelector('#albionMediaControls');
+            const adultTheme=imagePage.querySelector('#albionAdultTheme');
+            let mediaMode='image',imageRequest=0,imageTimeout=null,adultAllowed=false;
             const imageThemes=[
               {name:'Лайт',query:'nature landscape wildlife photography'},
               {name:'Мрачное',query:'gothic dark fashion photography'},
               {name:'Хоррор',query:'horror creature makeup photography'},
               {name:'Экстрим',query:'dark surreal horror art photography'},
-              {name:'18+ эротика',query:'adult boudoir erotic photography consenting adult model lingerie fine art nude photography'}
+              {name:'18+',query:''}
             ];
+            const setMediaMode=mode=>{
+              mediaMode=mode;
+              imagePage.querySelectorAll('.albionMediaMode').forEach(b=>{b.style.background=b.dataset.mode===mode?'#d9ad55':'#27364d';b.style.color=b.dataset.mode===mode?'#172033':'#fff';});
+            };
+            imagePage.querySelectorAll('.albionMediaMode').forEach(b=>b.onclick=()=>setMediaMode(b.dataset.mode));
+            ageCheck.onchange=()=>{
+              if(ageCheck.checked&&!adultAllowed){adultModal.style.display='flex';}
+              else if(!ageCheck.checked){adultAllowed=false;adultControls.style.display='none';imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;}
+            };
+            imagePage.querySelector('#albionAdultCancel').onclick=()=>{adultModal.style.display='none';ageCheck.checked=false;adultAllowed=false;};
+            imagePage.querySelector('#albionAdultConfirm').onclick=()=>{adultModal.style.display='none';adultAllowed=true;adultControls.style.display='block';imageLevel.value='4';imageLevelText.textContent='18+';};
             imageLevel.oninput=()=>{
               const n=Number(imageLevel.value);
-              if(n===4&&!ageCheck.checked){imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;imageStatus.textContent='Для эротической темы подтверди возраст 18+.';return;}
+              if(n===4&&!adultAllowed){imageLevel.value='3';imageStatus.textContent='Подтверди возраст в разделе 18+.';adultModal.style.display='flex';ageCheck.checked=true;return;}
               imageLevelText.textContent=imageThemes[n].name;
+              if(n!==4){adultControls.style.display='none';}
+              else if(adultAllowed){adultControls.style.display='block';}
             };
-            let imageRequest=0,imageTimeout=null;
             window.__albionGoogleImageResult=(url,requestId)=>{
               if(requestId!==imageRequest)return;
               if(imageTimeout)clearTimeout(imageTimeout);
-              if(!url){imageStatus.textContent='Google не вернул подходящие фотографии. Нажми «Новая фотография» ещё раз.';return;}
-              imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent='Готово: фотография загружена · '+imageThemes[Number(imageLevel.value)].name;};
-              imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Google нашёл изображение, но файл не загрузился. Попробуй ещё раз.';};
-              imageEl.src=url;
-              imageEl.style.display='block';
-            };
-            imageButton.onclick=()=>{
-              const request=++imageRequest;
-              const n=Number(imageLevel.value);
-              if(n===4&&!ageCheck.checked){imageStatus.textContent='Подтверди, что тебе исполнилось 18 лет.';return;}
-              const theme=imageThemes[n]||imageThemes[0];
-              imageEl.style.display='none';
-              imageEl.removeAttribute('src');
-              imageStatus.textContent='Ищу одну случайную фотографию в Google: '+theme.name+'…';
-              if(imageTimeout)clearTimeout(imageTimeout);
-              imageTimeout=setTimeout(()=>{
-                if(request===imageRequest)imageStatus.textContent='Google не ответил вовремя. Проверь интернет и попробуй ещё раз.';
-              },35000);
-              if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage){
-                window.AlbionBridge.searchGoogleImage(theme.query,request);
+              if(!url){imageStatus.textContent='Не удалось найти подходящий результат. Попробуй ещё раз.';return;}
+              if(mediaMode==='video'){
+                const match=url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{6,})/);
+                if(!match){imageStatus.textContent='Видеоисточник не вернул ссылку на воспроизводимое видео. Попробуй ещё раз.';return;}
+                videoEl.src='https://www.youtube-nocookie.com/embed/'+match[1]+'?autoplay=0';
+                videoEl.style.display='block';
+                imageStatus.textContent='Найдено видео · '+(Number(imageLevel.value)===4?'18+':'выбранная тема');
               }else{
-                imageStatus.textContent='Встроенный поиск Google недоступен в этой сборке.';
+                imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF':'Фото')+' загружено · '+(Number(imageLevel.value)===4?'18+':'выбранная тема');};
+                imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Результат найден, но файл не загрузился. Попробуй ещё раз.';};
+                imageEl.src=url;
+                imageEl.style.display='block';
               }
             };
+            imageButton.onclick=()=>{
+              const request=++imageRequest,n=Number(imageLevel.value);
+              if(n===4&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
+              const theme=imageThemes[n]||imageThemes[0];
+              const query=n===4?adultTheme.value:theme.query;
+              const searchMode=n===4?mediaMode:'image';
+              imageEl.style.display='none';videoEl.style.display='none';videoEl.src='about:blank';imageEl.removeAttribute('src');
+              imageStatus.textContent='Ищу один результат: '+(n===4?adultTheme.options[adultTheme.selectedIndex].text:theme.name)+' · '+searchMode.toUpperCase()+'…';
+              if(imageTimeout)clearTimeout(imageTimeout);
+              imageTimeout=setTimeout(()=>{if(request===imageRequest)imageStatus.textContent='Поиск не ответил вовремя. Попробуй ещё раз.';},35000);
+              if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage(query,searchMode,request);
+              else imageStatus.textContent='Встроенный поиск Google недоступен.';
+            };
+            setMediaMode('image');
             const showPage = page => {
               originalChildren.forEach(el => el.style.display = page === 'craft' ? '' : 'none');
               root.style.display = page === 'pvp' ? '' : 'none';
