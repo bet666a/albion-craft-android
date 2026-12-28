@@ -633,9 +633,9 @@ class MainActivity : Activity() {
             host.appendChild(root);
             const nav = document.createElement('div');
             nav.id = 'albionTopTabs';
-            nav.style.cssText = 'display:flex;gap:7px;position:relative;z-index:5;background:rgba(11,18,32,.94);backdrop-filter:blur(18px);padding:8px 10px;margin:14px 0 12px;border:1px solid rgba(255,255,255,.12);border-radius:16px;';
+            nav.style.cssText = 'display:flex!important;visibility:visible!important;opacity:1!important;gap:7px;position:sticky;top:0;z-index:99999;background:rgba(11,18,32,.96);backdrop-filter:blur(18px);padding:8px 10px;margin:8px 0 12px;border:1px solid rgba(255,255,255,.18);border-radius:16px;width:100%;box-sizing:border-box;';
             nav.innerHTML = '<button id="albionCraftTab" style="flex:1">Крафт</button><button id="albionPvpTab" style="flex:1">Киллборд</button><button id="albionImageTab" style="flex:1">Картинка</button>';
-            if (host.firstElementChild) host.firstElementChild.after(nav); else host.appendChild(nav);
+            document.body.insertBefore(nav, document.body.firstChild);
             const originalChildren = Array.from(host.children).filter(el => el !== root && el !== nav);
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
