@@ -395,6 +395,173 @@ class MainActivity : Activity() {
               if (el) el.addEventListener('change', function () { render(); });
             });
 
+
+          // PvP killboard tab: player lookup, kills/deaths, detailed event reports and market estimates.
+          (function installKillboard() {
+            if (byId('killboardTab')) return;
+            const style = document.createElement('style');
+            style.textContent = `
+              #killboardTab{border:1px solid #33445d;border-radius:22px;padding:18px;margin:18px 0;background:#111d30;color:#e8eef8}
+              #killboardTab .kb-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+              #killboardTab input,#killboardTab select{background:#0b1423;color:#eef4ff;border:1px solid #40516a;border-radius:12px;padding:12px;min-width:0;flex:1}
+              #killboardTab button{background:#e9b64e;color:#172235;border:0;border-radius:12px;padding:12px 16px;font-weight:700}
+              #killboardTab button:disabled{opacity:.5}
+              #killboardTab .kb-event{border-top:1px solid #33445d;padding:13px 0}
+              #killboardTab .kb-muted{color:#a8b5c8;font-size:13px}
+              #killboardTab .kb-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+              #killboardTab .kb-item{display:flex;align-items:center;gap:8px;background:#0b1423;padding:7px;border-radius:10px;margin:5px 0;min-width:0}
+              #killboardTab .kb-item img{width:42px;height:42px;object-fit:contain}
+              #killboardTab .kb-item span{overflow-wrap:anywhere;font-size:12px}
+              #killboardTab details{margin-top:8px}
+              #killboardTab .kb-tabs{display:flex;gap:8px}
+              #killboardTab .kb-tabs button{flex:1}
+              #killboardTab .kb-tabs button.active{background:#f2cc78}
+            `;
+            document.head.appendChild(style);
+            const root = document.createElement('section');
+            root.id = 'killboardTab';
+            root.innerHTML = `
+              <h2 style="margin:0 0 8px;color:#e9bd62">⚔ КИЛЛБОРД / PVP</h2>
+              <div class="kb-muted">Персональные убийства, смерти и оценка стоимости предметов</div>
+              <div class="kb-row">
+                <select id="kbServer"><option value="europe">Europe</option><option value="west">West</option><option value="east">East</option></select>
+                <input id="kbPlayer" placeholder="Имя персонажа">
+                <button id="kbSearch">Найти</button>
+              </div>
+              <div id="kbMatches" class="kb-muted"></div>
+              <div id="kbChosen" class="kb-muted"></div>
+              <div class="kb-tabs">
+                <button id="kbKills" class="active">Убийства</button>
+                <button id="kbDeaths">Смерти</button>
+                <button id="kbReload">Обновить</button>
+              </div>
+              <div id="kbStatus" class="kb-muted" style="margin:10px 0">Выбери сервер и персонажа.</div>
+              <div id="kbEvents"></div>
+            `;
+            const host = document.querySelector('main') || document.querySelector('.container') || document.body;
+            host.appendChild(root);
+            const $ = id => root.querySelector('#' + id);
+            const gameHosts = {
+              europe:'https://gameinfo-ams.albiononline.com/api/gameinfo',
+              west:'https://gameinfo.albiononline.com/api/gameinfo',
+              east:'https://gameinfo-sgp.albiononline.com/api/gameinfo'
+            };
+            let player = null, mode = 'kills', events = [];
+            try {
+              const saved = JSON.parse(localStorage.getItem('albionKbPlayer') || 'null');
+              if (saved) { player=saved; $('kbServer').value=saved.server||'europe'; $('kbPlayer').value=saved.name||''; }
+            } catch (_) {}
+            const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const api = () => gameHosts[$('kbServer').value] || gameHosts.europe;
+            async function getJson(url) {
+              const res = await fetch(url,{cache:'no-store'});
+              if(!res.ok) throw new Error('HTTP '+res.status);
+              return res.json();
+            }
+            $('kbSearch').onclick = async () => {
+              const q=$('kbPlayer').value.trim();
+              if(q.length<2){$('kbStatus').textContent='Введи минимум 2 символа.';return;}
+              $('kbStatus').textContent='Ищу персонажа…'; $('kbMatches').innerHTML='';
+              try {
+                const list=await getJson(api()+'/search?q='+encodeURIComponent(q));
+                const players=(Array.isArray(list)?list:[]).filter(x=>x.Type==='player'||x.type==='player'||x.Id);
+                if(!players.length){$('kbStatus').textContent='Персонажи не найдены.';return;}
+                $('kbMatches').innerHTML=players.slice(0,12).map((p,i)=>'<div class="kb-row"><button data-kb-p="'+i+'">'+esc(p.Name||p.name||'Без имени')+'</button><span class="kb-muted">'+esc(p.GuildName||'')+' '+esc(p.AllianceName||'')+'</span></div>').join('');
+                $('kbMatches').querySelectorAll('[data-kb-p]').forEach(b=>b.onclick=()=>selectPlayer(players[+b.dataset.kbP]));
+                $('kbStatus').textContent='Выбери нужного персонажа из списка.';
+              } catch(e){$('kbStatus').textContent='Ошибка поиска: '+e.message;}
+            };
+            async function selectPlayer(p){
+              player={id:p.Id||p.id,name:p.Name||p.name,server:$('kbServer').value};
+              localStorage.setItem('albionKbPlayer',JSON.stringify(player));
+              $('kbChosen').textContent='Персонаж: '+player.name+' · '+player.server;
+              $('kbMatches').innerHTML='';
+              await loadEvents();
+            }
+            function slots(equipment){
+              if(!equipment||typeof equipment!=='object')return [];
+              return Object.entries(equipment).filter(([k,v])=>v&&typeof v==='object'&&(v.Type||v.type||v.Count||v.count))
+                .map(([slot,v])=>({slot,id:v.Type||v.type||'',count:Number(v.Count||v.count||1),quality:v.Quality||v.quality||0,ip:v.AverageItemPower||v.ItemPower||0}));
+            }
+            function person(p){
+              if(!p)return '—';
+              return esc(p.Name||p.name||'—')+' · IP '+esc(Math.round(Number(p.AverageItemPower||p.AverageItemPower||p.ItemPower||0)))+
+                '<div class="kb-muted">'+esc(p.GuildName||'')+' '+esc(p.AllianceName||'')+'</div>';
+            }
+            async function itemValues(ids){
+              const unique=[...new Set(ids.filter(Boolean))];
+              if(!unique.length)return {};
+              const region=$('kbServer').value;
+              const host=region+'.albion-online-data.com';
+              const map={};
+              for(let i=0;i<unique.length;i+=80){
+                const chunk=unique.slice(i,i+80);
+                try{
+                  const rows=await getJson('https://'+host+'/api/v2/stats/prices/'+chunk.map(encodeURIComponent).join(',')+'.json');
+                  (Array.isArray(rows)?rows:[]).forEach(r=>{
+                    const p=Number(r.sell_price_min||r.buy_price_max||0);
+                    if(p>0 && (!map[r.item_id]||p<map[r.item_id]))map[r.item_id]=p;
+                  });
+                }catch(_){}
+              }
+              return map;
+            }
+            async function loadEvents(){
+              if(!player)return;
+              $('kbStatus').textContent='Загружаю '+(mode==='kills'?'убийства':'смерти')+'…';
+              $('kbEvents').innerHTML='';
+              try{
+                const data=await getJson(api()+'/players/'+encodeURIComponent(player.id)+'/'+mode);
+                events=Array.isArray(data)?data:[];
+                if(!events.length){$('kbStatus').textContent='Событий не найдено. API может обновляться с задержкой.';return;}
+                $('kbStatus').textContent='Получено событий: '+events.length+'. Открывай карточку для подробностей.';
+                renderEvents();
+              }catch(e){$('kbStatus').textContent='Не удалось загрузить события: '+e.message;}
+            }
+            function renderEvents(){
+              $('kbEvents').innerHTML=events.map((ev,i)=>{
+                const killer=ev.Killer||{}, victim=ev.Victim||{};
+                const target=mode==='kills'?victim:killer;
+                const when=ev.TimeStamp||ev.Timestamp||ev.time||'';
+                return '<article class="kb-event"><b>'+(mode==='kills'?'☠ Убийство':'💀 Смерть')+'</b> · '+esc(when)+
+                  '<div style="margin:6px 0">'+(mode==='kills'?'Жертва: ':'Убийца: ')+esc(target.Name||'—')+'</div>'+
+                  '<div class="kb-muted">Слава: '+esc(ev.TotalVictimKillFame||ev.KillFame||0)+' · ID '+esc(ev.EventId||ev.id||'')+'</div>'+
+                  '<button data-kb-event="'+i+'" style="margin-top:8px">Подробный отчёт</button><div id="kbDetail'+i+'"></div></article>';
+              }).join('');
+              $('kbEvents').querySelectorAll('[data-kb-event]').forEach(b=>b.onclick=()=>showDetail(+b.dataset.kbEvent));
+            }
+            async function showDetail(i){
+              const ev=events[i], box=$('kbDetail'+i);
+              if(box.dataset.loaded==='1'){box.dataset.loaded='0';box.innerHTML='';return;}
+              box.innerHTML='<div class="kb-muted">Загружаю отчёт и оцениваю предметы…</div>';
+              try{
+                const id=ev.EventId||ev.id;
+                let d=ev;
+                if(id)d=await getJson(api()+'/events/'+encodeURIComponent(id));
+                const killer=d.Killer||{}, victim=d.Victim||{};
+                const participants=Array.isArray(d.Participants)?d.Participants:[];
+                const kItems=slots(killer.Equipment),vItems=slots(victim.Equipment);
+                const kInv=Array.isArray(killer.Inventory)?killer.Inventory:[],vInv=Array.isArray(victim.Inventory)?victim.Inventory:[];
+                const all=kItems.concat(vItems).map(x=>x.id).concat(kInv.concat(vInv).map(x=>x.Type||x.type||''));
+                const prices=await itemValues(all);
+                const total=arr=>arr.reduce((s,x)=>s+(prices[x.id]||prices[x.Type||x.type]||0)*Number(x.count||x.Count||1),0);
+                const kValue=total(kItems),vValue=total(vItems),kBag=total(kInv),vBag=total(vInv);
+                const itemHtml=arr=>arr.length?arr.map(x=>'<div class="kb-item"><img loading="lazy" src="https://render.albiononline.com/v1/item/'+encodeURIComponent(x.id||x.Type||x.type)+'?quality='+(x.quality||x.Quality||1)+'&size=64"><span>'+esc(x.slot||'Сумка')+' · '+esc(x.id||x.Type||x.type)+' ×'+esc(x.count||x.Count||1)+'<br>'+esc(prices[x.id||x.Type||x.type]?((prices[x.id||x.Type||x.type]*(x.count||x.Count||1)).toLocaleString('en-US')+' серебра'):'цена неизвестна')+'</span></div>').join(''):'<div class="kb-muted">Список предметов недоступен в ответе API.</div>';
+                box.innerHTML='<div class="kb-grid"><div><b>Убийца</b><div>'+person(killer)+'</div><div class="kb-muted">Оценка экипировки: '+Math.round(kValue).toLocaleString('en-US')+'</div><div class="kb-muted">Сумка: '+Math.round(kBag).toLocaleString('en-US')+'</div></div><div><b>Жертва</b><div>'+person(victim)+'</div><div class="kb-muted">Оценка экипировки: '+Math.round(vValue).toLocaleString('en-US')+'</div><div class="kb-muted">Сумка: '+Math.round(vBag).toLocaleString('en-US')+'</div></div></div>'+
+                  '<details open><summary>Экипировка убийцы</summary>'+itemHtml(kItems)+'</details><details><summary>Экипировка жертвы</summary>'+itemHtml(vItems)+'</details>'+
+                  '<details><summary>Инвентарь убийцы</summary>'+itemHtml(kInv.map(x=>({id:x.Type||x.type,count:x.Count||x.count||1})))+'</details><details><summary>Инвентарь жертвы</summary>'+itemHtml(vInv.map(x=>({id:x.Type||x.type,count:x.Count||x.count||1})))+'</details>'+
+                  '<details><summary>Участники / ассисты ('+participants.length+')</summary>'+participants.map(p=>'<div class="kb-event">'+person(p)+'<div class="kb-muted">IP: '+esc(Math.round(Number(p.AverageItemPower||0)))+'</div></div>').join('')+'</details>'+
+                  '<div class="kb-muted">Оценка экипировки + сумки жертвы: '+Math.round(vValue+vBag).toLocaleString('en-US')+' серебра. Стоимость рассчитана по доступным рыночным котировкам; отсутствующие цены не включены.</div>';
+                box.dataset.loaded='1';
+              }catch(e){box.innerHTML='<div class="kb-muted">Ошибка подробного отчёта: '+esc(e.message)+'</div>';}
+            }
+            $('kbKills').onclick=()=>{mode='kills';$('kbKills').classList.add('active');$('kbDeaths').classList.remove('active');loadEvents();};
+            $('kbDeaths').onclick=()=>{mode='deaths';$('kbDeaths').classList.add('active');$('kbKills').classList.remove('active');loadEvents();};
+            $('kbReload').onclick=loadEvents;
+            $('kbServer').onchange=()=>{if(player){player.server=$('kbServer').value;localStorage.setItem('albionKbPlayer',JSON.stringify(player));loadEvents();}};
+            if(player)$('kbChosen').textContent='Персонаж: '+player.name+' · '+player.server;
+          })();
+
           // Select the requested enchantment only when the game-data catalog has a real recipe.
           populateEnchantments();
           render();
