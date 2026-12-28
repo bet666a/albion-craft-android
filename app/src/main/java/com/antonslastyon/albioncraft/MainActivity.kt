@@ -215,8 +215,18 @@ class MainActivity : Activity() {
                 const html = document.documentElement ? document.documentElement.innerHTML : '';
                 (html.match(/https?:\/\/[^"'\s<>]+?\.(?:jpe?g|png|webp|avif|gif|mp4|webm)(?:\?[^"'\s<>]*)?/gi) || []).forEach(add);
               }
-              document.querySelectorAll('[data-iurl],[data-ou],[data-fullres]').forEach(el => {
-                ['data-iurl','data-ou','data-fullres'].forEach(k => add(el.getAttribute(k)));
+              // Google Images stores original media URLs in imgres link parameters.
+              document.querySelectorAll('a[href]').forEach(a => {
+                try {
+                  const u = new URL(a.href, location.href);
+                  if (u.pathname.includes('/imgres')) {
+                    add(u.searchParams.get('imgurl'));
+                    add(u.searchParams.get('mediaurl'));
+                  }
+                } catch(e) {}
+              });
+              document.querySelectorAll('[data-iurl],[data-ou],[data-fullres],[data-src],[data-original]').forEach(el => {
+                ['data-iurl','data-ou','data-fullres','data-src','data-original'].forEach(k => add(el.getAttribute(k)));
               });
               const unique = Array.from(new Set(found)).filter(u => {
                 try { const x=new URL(u); return !/google\.com|gstatic\.com|googleusercontent\.com|bing\.com|microsoft\.com/i.test(x.hostname) && !/\.(?:svg|ico)(?:[?#]|$)/i.test(x.href); }
