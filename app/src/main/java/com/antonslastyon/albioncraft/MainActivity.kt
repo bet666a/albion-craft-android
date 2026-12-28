@@ -1147,7 +1147,17 @@ class MainActivity : Activity() {
                 minimumHeight = dp(46)
                 setOnClickListener {
                     if (::webView.isInitialized) {
-                        webView.evaluateJavascript("window.__albionShowPage && window.__albionShowPage('$page')", null)
+                        webView.evaluateJavascript("""
+(function(){
+var page='$page';
+var host=document.querySelector('main')||document.querySelector('.container')||document.body;
+var kb=document.getElementById('killboardTab'), img=document.getElementById('albionRandomImagePage'), nav=document.getElementById('albionTopTabs');
+if(page==='image'){if(host)host.style.display='none';if(img)img.style.display='block';}
+else{if(host)host.style.display='';if(img)img.style.display='none';if(host)Array.from(host.children).forEach(function(el){el.style.display=(el===kb?(page==='pvp'?'':'none'):(page==='craft'?'':'none'));});}
+if(nav)['albionCraftTab','albionPvpTab','albionImageTab'].forEach(function(id){var b=document.getElementById(id);if(b){var a=(id==='albionCraftTab'&&page==='craft')||(id==='albionPvpTab'&&page==='pvp')||(id==='albionImageTab'&&page==='image');b.style.background=a?'#d9ad55':'#26364f';b.style.color=a?'#172033':'#fff';}});
+if(window.__albionShowPage)window.__albionShowPage(page);
+})();
+""".trimIndent(), null)
                     }
                 }
             }
