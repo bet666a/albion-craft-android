@@ -1,13 +1,12 @@
 package com.antonslastyon.albioncraft
 
 import android.app.Activity
-import android.app.Dialog
-import android.view.ViewGroup
+import android.os.Handler
+import android.os.Looper
+import android.widget.FrameLayout
 import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
-import android.content.Intent
-import android.net.Uri
 import android.webkit.JavascriptInterface
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -22,6 +21,74 @@ import android.webkit.WebViewClient
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private lateinit var googleSearchWebView: WebView
+    private val googleSearchHandler = Handler(Looper.getMainLooper())
+    private var activeGoogleSearchRequest = 0
+    private var googleSearchAttempt = 0
+
+    private fun startGoogleImageSearch(query: String, requestId: Int) {
+        runOnUiThread {
+            activeGoogleSearchRequest = requestId
+            googleSearchAttempt = 0
+            try {
+                googleSearchWebView.stopLoading()
+                val q = if (query.isBlank()) "random photography" else query.take(180)
+                val url = "https://www.google.com/search?tbm=isch&udm=2&safe=off&q=" +
+                    java.net.URLEncoder.encode(q, "UTF-8")
+                googleSearchWebView.loadUrl(url)
+            } catch (_: Exception) {
+                sendGoogleImageResult("", requestId)
+            }
+        }
+    }
+
+    private fun extractGoogleImageCandidates(view: WebView, requestId: Int) {
+        if (requestId != activeGoogleSearchRequest) return
+        val script = """
+            (function(){
+              const urls = Array.from(document.images)
+                .filter(i => i.complete && i.naturalWidth >= 90 && i.naturalHeight >= 70)
+                .map(i => i.currentSrc || i.src)
+                .filter(u => /^https:\\/\\//i.test(u) &&
+                  (/gstatic\\.com\\/images|googleusercontent\\.com/i.test(u)) &&
+                  !/logo|icon|avatar|profile/i.test(u));
+              const unique = Array.from(new Set(urls));
+              GoogleImageBridge.onCandidates(JSON.stringify(unique));
+            })();
+        """.trimIndent()
+        view.evaluateJavascript(script, null)
+    }
+
+    private fun sendGoogleImageResult(url: String, requestId: Int) {
+        runOnUiThread {
+            if (::webView.isInitialized) {
+                val safeUrl = org.json.JSONObject.quote(url)
+                webView.evaluateJavascript("window.__albionGoogleImageResult && window.__albionGoogleImageResult($safeUrl,$requestId)", null)
+            }
+        }
+    }
+
+    inner class GoogleImageBridge {
+        @JavascriptInterface fun onCandidates(json: String) {
+            runOnUiThread {
+                val candidates = try { org.json.JSONArray(json) } catch (_: Exception) { org.json.JSONArray() }
+                if (candidates.length() > 0) {
+                    val requestId = activeGoogleSearchRequest
+                    val index = java.util.Random().nextInt(candidates.length())
+                    sendGoogleImageResult(candidates.optString(index), requestId)
+                } else if (googleSearchAttempt++ < 4) {
+                    val requestId = activeGoogleSearchRequest
+                    googleSearchHandler.postDelayed({
+                        if (requestId == activeGoogleSearchRequest && ::googleSearchWebView.isInitialized) {
+                            extractGoogleImageCandidates(googleSearchWebView, requestId)
+                        }
+                    }, 2200)
+                } else {
+                    sendGoogleImageResult("", activeGoogleSearchRequest)
+                }
+            }
+        }
+    }
 
     private fun scheduleKillboard(enabled: Boolean) {
         val work = WorkManager.getInstance(this)
@@ -32,27 +99,8 @@ class MainActivity : Activity() {
     }
 
     inner class AlbionBridge {
-        @JavascriptInterface fun openGoogleImages(query: String) {
-            runOnUiThread {
-                try {
-                    val safeQuery = if (query.isBlank()) "random art" else query.take(120)
-                    val dialog = Dialog(this@MainActivity)
-                    val searchView = WebView(this@MainActivity).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.loadsImagesAutomatically = true
-                        settings.blockNetworkImage = false
-                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                        webViewClient = WebViewClient()
-                        webChromeClient = WebChromeClient()
-                        loadUrl("https://www.google.com/search?tbm=isch&q=" + java.net.URLEncoder.encode(safeQuery, "UTF-8"))
-                    }
-                    dialog.setContentView(searchView)
-                    dialog.setOnDismissListener { searchView.stopLoading(); searchView.destroy() }
-                    dialog.show()
-                    dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                } catch (_: Exception) {}
-            }
+        @JavascriptInterface fun searchGoogleImage(query: String, requestId: Int) {
+            startGoogleImageSearch(query, requestId)
         }
 
         @JavascriptInterface fun setPlayer(id: String, name: String, server: String) {
@@ -548,7 +596,7 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Новая фотография</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Тема: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Нажми «Новая фотография» — здесь появится одно изображение.</div><img id="albionRandomImage" alt="Случайная фотография по выбранной теме" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">Каждое нажатие загружает одну новую фотографию прямо в эту область приложения. Максимальный уровень — художественный хоррор и гротеск, без реальных сцен жестокости и откровенной порнографии.</div></section>';
+            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная фотография</h2><button id="albionRandomRefresh">Новая фотография</button></div><div style="font-size:13px;color:#aab8cc;margin-bottom:8px">Источник: Google Картинки · изображение показывается ниже, в приложении</div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Тема: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери тему и нажми «Новая фотография».</div><div id="albionPhotoFrame" style="width:100%;min-height:260px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden"><img id="albionRandomImage" alt="Одна случайная фотография по выбранной теме" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain"></div><div style="font-size:11px;color:#8998ad;margin-top:10px">Google ищет одну случайную фотографию по выбранной теме. На уровне 18+ — художественная эротическая фотография совершеннолетних: boudoir, lingerie и fine-art nude; изображения показываются здесь, без перехода в браузер.</div></section>';
             document.body.appendChild(imagePage);
             const imageButton=imagePage.querySelector('#albionRandomRefresh');
             const imageEl=imagePage.querySelector('#albionRandomImage');
@@ -557,39 +605,44 @@ class MainActivity : Activity() {
             const imageLevelText=imagePage.querySelector('#albionImageLevelText');
             const ageCheck=imagePage.querySelector('#albionAgeCheck');
             const imageThemes=[
-              {name:'Лайт',tags:'nature,landscape,wildlife'},
-              {name:'Мрачное',tags:'gothic,dark,abandoned'},
-              {name:'Хоррор',tags:'horror,monster,creepy'},
-              {name:'Экстрим',tags:'darkfantasy,nightmare,creature'},
-              {name:'18+ арт',tags:'darkart,gothic,macabre'}
+              {name:'Лайт',query:'nature landscape wildlife photography'},
+              {name:'Мрачное',query:'gothic dark fashion photography'},
+              {name:'Хоррор',query:'horror creature makeup photography'},
+              {name:'Экстрим',query:'dark surreal horror art photography'},
+              {name:'18+ эротика',query:'adult boudoir erotic photography consenting adult model lingerie fine art nude photography'}
             ];
             imageLevel.oninput=()=>{
               const n=Number(imageLevel.value);
-              if(n===4&&!ageCheck.checked){imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;imageStatus.textContent='Для последнего уровня подтверди возраст 18+.';return;}
+              if(n===4&&!ageCheck.checked){imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;imageStatus.textContent='Для эротической темы подтверди возраст 18+.';return;}
               imageLevelText.textContent=imageThemes[n].name;
             };
             let imageRequest=0,imageTimeout=null;
+            window.__albionGoogleImageResult=(url,requestId)=>{
+              if(requestId!==imageRequest)return;
+              if(imageTimeout)clearTimeout(imageTimeout);
+              if(!url){imageStatus.textContent='Google не вернул подходящие фотографии. Нажми «Новая фотография» ещё раз.';return;}
+              imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent='Готово: фотография загружена · '+imageThemes[Number(imageLevel.value)].name;};
+              imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Google нашёл изображение, но файл не загрузился. Попробуй ещё раз.';};
+              imageEl.src=url;
+              imageEl.style.display='block';
+            };
             imageButton.onclick=()=>{
               const request=++imageRequest;
               const n=Number(imageLevel.value);
               if(n===4&&!ageCheck.checked){imageStatus.textContent='Подтверди, что тебе исполнилось 18 лет.';return;}
               const theme=imageThemes[n]||imageThemes[0];
               imageEl.style.display='none';
-              imageStatus.textContent='Ищу одну случайную фотографию: '+theme.name+'…';
-              let settled=false;
-              const finish=(message,show)=>{if(request!==imageRequest||settled)return;settled=true;if(imageTimeout)clearTimeout(imageTimeout);if(show)imageEl.style.display='block';imageStatus.textContent=message;};
-              imageEl.onload=()=>finish('Готово: одна новая фотография · '+theme.name,true);
-              imageEl.onerror=()=>{
-                if(request!==imageRequest||settled)return;
-                if(imageEl.dataset.tryFallback!=='1'){
-                  imageEl.dataset.tryFallback='1';
-                  imageEl.src='https://loremflickr.com/1200/1600/'+encodeURIComponent(theme.tags.split(',').slice(0,2).join(','))+'?lock='+Date.now();
-                }else finish('Источник не отдал изображение. Нажми «Новая фотография» ещё раз.',false);
-              };
-              imageEl.dataset.tryFallback='0';
+              imageEl.removeAttribute('src');
+              imageStatus.textContent='Ищу одну случайную фотографию в Google: '+theme.name+'…';
               if(imageTimeout)clearTimeout(imageTimeout);
-              imageTimeout=setTimeout(()=>finish('Сервер изображений не ответил за 20 секунд. Попробуй ещё раз.',false),20000);
-              imageEl.src='https://loremflickr.com/1200/1600/'+encodeURIComponent(theme.tags)+'?lock='+Date.now()+'-'+Math.floor(Math.random()*1e8);
+              imageTimeout=setTimeout(()=>{
+                if(request===imageRequest)imageStatus.textContent='Google не ответил вовремя. Проверь интернет и попробуй ещё раз.';
+              },35000);
+              if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage){
+                window.AlbionBridge.searchGoogleImage(theme.query,request);
+              }else{
+                imageStatus.textContent='Встроенный поиск Google недоступен в этой сборке.';
+              }
             };
             const showPage = page => {
               originalChildren.forEach(el => el.style.display = page === 'craft' ? '' : 'none');
@@ -753,6 +806,39 @@ class MainActivity : Activity() {
         window.statusBarColor = android.graphics.Color.rgb(16, 26, 43)
         window.navigationBarColor = android.graphics.Color.rgb(8, 14, 24)
 
+        googleSearchWebView = WebView(this).apply {
+            alpha = 0.01f
+            isClickable = false
+            isFocusable = false
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (view === googleSearchWebView) {
+                        val requestId = activeGoogleSearchRequest
+                        googleSearchAttempt = 0
+                        googleSearchHandler.postDelayed({
+                            if (requestId == activeGoogleSearchRequest && view != null) {
+                                extractGoogleImageCandidates(view, requestId)
+                            }
+                        }, 4500)
+                    }
+                }
+            }
+            addJavascriptInterface(GoogleImageBridge(), "GoogleImageBridge")
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                loadsImagesAutomatically = true
+                blockNetworkImage = false
+                cacheMode = WebSettings.LOAD_NO_CACHE
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(false)
+                userAgentString = WebSettings.getDefaultUserAgent(this@MainActivity)
+            }
+        }
+
         webView = WebView(this).apply {
             setBackgroundColor(android.graphics.Color.rgb(11, 18, 32))
             webViewClient = object : WebViewClient() {
@@ -769,11 +855,12 @@ class MainActivity : Activity() {
                 }
             }
             webChromeClient = WebChromeClient()
-
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 databaseEnabled = true
+                loadsImagesAutomatically = true
+                blockNetworkImage = false
                 cacheMode = WebSettings.LOAD_DEFAULT
                 allowFileAccess = true
                 allowContentAccess = false
@@ -784,9 +871,16 @@ class MainActivity : Activity() {
                 setSupportMultipleWindows(false)
             }
         }
-        setContentView(webView)
-        webView.addJavascriptInterface(AlbionBridge(), "AlbionBridge")
 
+        val container = FrameLayout(this)
+        container.addView(googleSearchWebView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        container.addView(webView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        setContentView(container)
+        webView.addJavascriptInterface(AlbionBridge(), "AlbionBridge")
         webView.loadUrl("file:///android_asset/index.html")
     }
 
