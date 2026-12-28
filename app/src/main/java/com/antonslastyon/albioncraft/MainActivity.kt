@@ -26,6 +26,8 @@ class MainActivity : Activity() {
     private var activeGoogleSearchRequest = 0
     private var googleSearchAttempt = 0
     private var activeMediaType = "image"
+    private var activeGifQuery = ""
+    private var gifSearchSourceIndex = 0
 
     private fun startGoogleImageSearch(query: String, mediaType: String, requestId: Int) {
         runOnUiThread {
@@ -37,7 +39,11 @@ class MainActivity : Activity() {
                 val q = if (query.isBlank()) "random photography" else query.take(600)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
                 val url = when (mediaType) {
-                    "gif" -> "https://tenor.com/search/" + encoded.replace("+", "-") + "-gifs"
+                    "gif" -> {
+                        activeGifQuery = q
+                        gifSearchSourceIndex = 0
+                        gifSearchUrl(q, gifSearchSourceIndex)
+                    }
                     "video" -> "https://www.youtube.com/results?search_query=" + encoded
                     else -> "https://www.google.com/search?tbm=isch&udm=2&safe=off&q=" + encoded
                 }
@@ -45,6 +51,16 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 sendGoogleImageResult("", requestId)
             }
+        }
+    }
+
+    private fun gifSearchUrl(query: String, sourceIndex: Int): String {
+        val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+        val slug = encoded.replace("+", "-")
+        return when (sourceIndex) {
+            0 -> "https://giphy.com/search/" + slug
+            1 -> "https://tenor.com/search/" + slug + "-gifs"
+            else -> "https://www.google.com/search?tbm=isch&udm=2&q=" + encoded + "+animated+gif"
         }
     }
 
@@ -75,21 +91,27 @@ class MainActivity : Activity() {
                   walk(window.ytInitialData);
                 }
               } else if (type === 'gif') {
-                // Tenor exposes animation as MP4/WebM, animated WebP, or GIF.
                 const media = [];
+                const allowed = u => /media\\d*\\.(?:tenor|giphy)\\.com|media\\.tenor\\.com|media\\.giphy\\.com/i.test(u);
                 document.querySelectorAll('video').forEach(v => {
                   [v.currentSrc, v.src, ...Array.from(v.querySelectorAll('source')).map(x => x.src)]
-                    .filter(Boolean).forEach(u => media.push(u));
+                    .filter(u => u && allowed(u) && /\\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
+                    .forEach(u => media.push(u));
                 });
-                document.querySelectorAll('img').forEach(i => {
-                  [i.currentSrc, i.src, i.getAttribute('data-src'), i.getAttribute('data-original'),
-                    i.getAttribute('data-image')].filter(Boolean).forEach(u => {
-                    if (/media\.tenor\.com|tenor\.com\/.*\.(gif|webp|mp4)([?#]|$)/i.test(u)) media.push(u);
-                  });
+                document.querySelectorAll('img,source').forEach(el => {
+                  [el.currentSrc, el.src, el.getAttribute('data-src'), el.getAttribute('data-original'),
+                    el.getAttribute('data-image'), el.getAttribute('srcset')]
+                    .filter(Boolean).forEach(raw => {
+                      String(raw).split(',').forEach(part => {
+                        const u = part.trim().split(/\\s+/)[0];
+                        if (allowed(u) && /\\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u)) media.push(u);
+                      });
+                    });
                 });
                 const html = document.documentElement ? document.documentElement.innerHTML : '';
-                const matches = html.match(/https?:\\?\/\\?\/media\.tenor\.com\\?\/[^"'\\s<>]+?\.(?:mp4|webm|gif|webp)(?:\\?[^"'\\s<>]*)?/gi) || [];
-                urls = media.concat(matches.map(u => u.replace(/\\\\/g, '')));
+                const matches = html.match(/https?:\\\\?\\/\\\\?\\/(?:media\\d*\\.giphy\\.com|media\\.tenor\\.com)[^"'\\s<>]+?\\.(?:mp4|webm|gif|webp)(?:\\?[^"'\\s<>]*)?/gi) || [];
+                urls = media.concat(matches.map(u => u.replace(/\\\\/g, '')))
+                  .filter(u => allowed(u) && !/sprite|avatar|logo|preview-placeholder/i.test(u));
               } else {
                 urls = Array.from(document.images)
                   .filter(i => i.complete && i.naturalWidth >= 80 && i.naturalHeight >= 60)
@@ -120,13 +142,19 @@ class MainActivity : Activity() {
                     val requestId = activeGoogleSearchRequest
                     val index = java.util.Random().nextInt(candidates.length())
                     sendGoogleImageResult(candidates.optString(index), requestId)
-                } else if (googleSearchAttempt++ < 4) {
+                } else if (googleSearchAttempt++ < 3) {
                     val requestId = activeGoogleSearchRequest
                     googleSearchHandler.postDelayed({
                         if (requestId == activeGoogleSearchRequest && ::googleSearchWebView.isInitialized) {
                             extractGoogleImageCandidates(googleSearchWebView, requestId)
                         }
                     }, 2200)
+                } else if (activeMediaType == "gif" && gifSearchSourceIndex < 2) {
+                    val requestId = activeGoogleSearchRequest
+                    gifSearchSourceIndex += 1
+                    googleSearchAttempt = 0
+                    googleSearchWebView.stopLoading()
+                    googleSearchWebView.loadUrl(gifSearchUrl(activeGifQuery, gifSearchSourceIndex))
                 } else {
                     sendGoogleImageResult("", activeGoogleSearchRequest)
                 }
