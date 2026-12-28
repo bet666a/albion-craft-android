@@ -371,6 +371,13 @@ class MainActivity : Activity() {
               window.setTimeout(function () { updateQuoteStatus(''); }, 1000);
             });
           });
+          // Rebind existing controls to the enhanced renderer (their original handlers hold the old function).
+          ['item', 'cycles', 'focus', 'craftCity', 'buyCity', 'sellCity', 'saleMode', 'buyMode', 'premium', 'daily', 'extraBonus']
+            .forEach(id => {
+              const el = byId(id);
+              if (el) el.addEventListener('change', function () { render(); });
+            });
+
           // Select the requested enchantment only when the game-data catalog has a real recipe.
           populateEnchantments();
           render();
