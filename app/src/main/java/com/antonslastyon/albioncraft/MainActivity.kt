@@ -711,7 +711,7 @@ class MainActivity : Activity() {
                 videoEl.src='https://www.youtube-nocookie.com/embed/'+match[1]+'?playsinline=1&rel=0';
                 videoEl.style.display='block';
                 imageStatus.textContent='Видео найдено · нажми Play';
-              }else if(mediaMode==='gif' && /\\.(mp4|webm)([?#]|$)/i.test(url)){
+              }else if(mediaMode==='gif' && /\.(mp4|webm)([?#]|$)/i.test(url)){
                 videoEl.src=url;
                 videoEl.loop=true;
                 videoEl.muted=true;
