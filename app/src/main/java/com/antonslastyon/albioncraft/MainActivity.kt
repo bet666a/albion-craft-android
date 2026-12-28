@@ -65,6 +65,41 @@ class MainActivity : Activity() {
                 val token = getJson("https://api.redgifs.com/v2/auth/temporary").optString("token")
                 if (token.isBlank()) throw IllegalStateException("Temporary token missing")
 
+                // Random tag mode: select a real tag from RedGIFs' complete tag catalogue.
+                if (query == "RANDOM_TAG") {
+                    val catalogue = getJson("https://api.redgifs.com/v1/tags", token)
+                        .optJSONArray("tags") ?: org.json.JSONArray()
+                    val available = (0 until catalogue.length()).mapNotNull { i ->
+                        val item = catalogue.optJSONObject(i) ?: return@mapNotNull null
+                        val name = item.optString("name").trim()
+                        val count = item.optInt("count", 0)
+                        if (name.isNotBlank() && count > 0) Pair(name, count) else null
+                    }
+                    if (available.isEmpty()) throw IllegalStateException("RedGIFs returned an empty tag catalogue")
+                    val chosen = available[java.util.concurrent.ThreadLocalRandom.current().nextInt(available.size)].first
+                    val encodedTag = java.net.URLEncoder.encode(chosen, "UTF-8")
+                    val result = getJson("https://api.redgifs.com/v2/gifs/search?type=g&order=trending&count=40&page=1&tags=" + encodedTag, token)
+                    val gifs = result.optJSONArray("gifs") ?: org.json.JSONArray()
+                    val urls = org.json.JSONArray()
+                    val seen = hashSetOf<String>()
+                    for (i in 0 until gifs.length()) {
+                        val media = gifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
+                        val url = media.optString("hd").ifBlank { media.optString("sd") }
+                        if (url.startsWith("https://") && seen.add(url)) urls.put(url)
+                    }
+                    if (urls.length() == 0) throw IllegalStateException("Random tag '" + chosen + "' has no GIF results")
+                    runOnUiThread {
+                        if (requestId == activeGoogleSearchRequest) {
+                            sendGoogleImageCandidates(urls.toString(), requestId)
+                            if (::webView.isInitialized) {
+                                val msg = org.json.JSONObject.quote("Random tag: " + chosen + " · " + urls.length() + " GIFs")
+                                webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
+                            }
+                        }
+                    }
+                    return@Thread
+                }
+
                 // Structured query: FILTERS|appearance|age|position|breast.
                 // RedGIFs search works with tags, not free-form descriptive prompts.
                 val actressMode = query.startsWith("ACTRESS|")
@@ -130,7 +165,7 @@ class MainActivity : Activity() {
                 if (resolvedTags.size != selectedFilters.size) throw IllegalStateException("Some selected filters could not be applied exactly.")
                 val searchText = resolvedTags.joinToString("+")
                 val encoded = java.net.URLEncoder.encode(searchText, "UTF-8")
-                val result = getJson("https://api.redgifs.com/v2/gifs/search?search_text=" + encoded + "&order=latest&count=40&page=1", token)
+                val result = getJson("https://api.redgifs.com/v2/gifs/search?type=g&order=trending&count=40&page=1&tags=" + encoded", token)
                 val gifs = result.optJSONArray("gifs") ?: org.json.JSONArray()
                 val urls = org.json.JSONArray()
                 val seen = hashSetOf<String>()
@@ -1579,6 +1614,7 @@ class MainActivity : Activity() {
                                       </div>
                                       <div style="display:flex;gap:8px;margin:10px 0"><button id="adultPhoto" style="flex:1;padding:12px">Photo</button><button id="adultGif" style="flex:1;padding:12px">GIF</button></div>
                                       <button id="adultBuba" style="width:100%;padding:16px;margin:0 0 8px;background:#a855f7;color:white;font-weight:bold;font-size:18px">Random actress 🎲</button>
+                                      <button id="adultRandomTag" style="width:100%;padding:16px;margin:0 0 8px;background:#3976a8;color:white;font-weight:bold;font-size:18px">Random tag 🎲</button>
                                       <button id="adultSearchNow" style="width:100%;padding:16px;background:#d9ad55;color:#172033;font-weight:bold;font-size:18px">дрочить!</button>
                                       <div id="adultStatus" style="margin:12px 0;color:#aab8cc">Confirm that you are 18 or older.</div>
                                       <div id="adultPrompt" style="padding:12px;background:#17243a;border-radius:10px;overflow-wrap:anywhere">Your search query will appear here.</div>
@@ -1598,18 +1634,22 @@ class MainActivity : Activity() {
                                     const sexPoses = ['missionary position','cowgirl position','reverse cowgirl position','doggy style','spooning position','standing sex','side-by-side position','69 position','oral sex scene','anal sex scene','lesbian scene','threesome scene','solo masturbation scene','couple intimate scene'];
                                     const videoFormats = ['POV scene','amateur scene','professional studio scene','romantic couple scene','hardcore scene','softcore scene','long scene','short clip','compilation video','interracial scene','MILF scene','girl-girl scene','roleplay scene','outdoor scene','shower scene'];
                                     const choose = a => a[Math.floor(Math.random()*a.length)];
-                                    let bubaMode = false;
+                                    let bubaMode = false, randomTagMode = false;
                                     let allowed = false, mode = 'image';
                                     const $ = id => imagePage.querySelector('#'+id);
                                     $('adultConfirm').onclick = () => { allowed=true; $('adultGate').style.display='none'; $('adultStatus').textContent='Возраст подтверждён. Нажми «дрочить!»'; };
                                     $('adultPhoto').onclick = () => { mode='image'; $('adultStatus').textContent='Выбран режим: фото'; };
                                     $('adultGif').onclick = () => { mode='gif'; $('adultStatus').textContent='Выбран режим: GIF'; };
-                                    $('adultBuba').onclick = () => { bubaMode=true; $('adultSearchNow').click(); };
+                                    $('adultBuba').onclick = () => { bubaMode=true; randomTagMode=false; $('adultSearchNow').click(); };
+                                    $('adultRandomTag').onclick = () => { randomTagMode=true; bubaMode=false; $('adultSearchNow').click(); };
                                     $('adultSearchNow').onclick = () => {
                                       if (!allowed) { $('adultGate').style.display='flex'; return; }
                                       let prompt;
                                       let searchPayload;
-                                      if (bubaMode) {
+                                      if (randomTagMode) {
+                                        prompt = 'Random tag';
+                                        searchPayload = 'RANDOM_TAG';
+                                      } else if (bubaMode) {
                                         const performer = choose(performers);
                                         prompt = performer;
                                         searchPayload = 'ACTRESS|' + performer;
@@ -1622,7 +1662,7 @@ class MainActivity : Activity() {
                                         prompt = 'Appearance: '+appearance+' · Age: '+ageLabel+' · Position: '+position+' · Breast size: '+breast;
                                         searchPayload = ['FILTERS',appearance,ageBand,position,breast].join('|');
                                       }
-                                      bubaMode = false;
+                                      bubaMode = false; randomTagMode = false;
                                       const domain='redgifs.com';
                                       $('adultPrompt').textContent=prompt+' · site: '+domain;
                                       $('adultStatus').textContent='Открываю поиск на '+domain+'…';
