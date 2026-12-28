@@ -75,14 +75,21 @@ class MainActivity : Activity() {
                   walk(window.ytInitialData);
                 }
               } else if (type === 'gif') {
-                const imageUrls = Array.from(document.querySelectorAll('img')).map(i => {
-                  const candidates = [i.currentSrc, i.src, i.getAttribute('data-src'), i.getAttribute('data-original')].filter(Boolean);
-                  return candidates.find(u => u.includes('media.tenor.com') &&
-                    (u.toLowerCase().includes('.gif') || u.toLowerCase().includes('.webp'))) || '';
-                }).filter(Boolean);
-                const videoUrls = Array.from(document.querySelectorAll('video,video source')).map(v => v.currentSrc || v.src || v.getAttribute('src') || '')
-                  .filter(u => u.includes('media.tenor.com') && (u.toLowerCase().includes('.mp4') || u.toLowerCase().includes('.webm')));
-                urls = imageUrls.concat(videoUrls);
+                // Tenor exposes animation as MP4/WebM, animated WebP, or GIF.
+                const media = [];
+                document.querySelectorAll('video').forEach(v => {
+                  [v.currentSrc, v.src, ...Array.from(v.querySelectorAll('source')).map(x => x.src)]
+                    .filter(Boolean).forEach(u => media.push(u));
+                });
+                document.querySelectorAll('img').forEach(i => {
+                  [i.currentSrc, i.src, i.getAttribute('data-src'), i.getAttribute('data-original'),
+                    i.getAttribute('data-image')].filter(Boolean).forEach(u => {
+                    if (/media\.tenor\.com|tenor\.com\/.*\.(gif|webp|mp4)([?#]|$)/i.test(u)) media.push(u);
+                  });
+                });
+                const html = document.documentElement ? document.documentElement.innerHTML : '';
+                const matches = html.match(/https?:\\?\/\\?\/media\.tenor\.com\\?\/[^"'\\s<>]+?\.(?:mp4|webm|gif|webp)(?:\\?[^"'\\s<>]*)?/gi) || [];
+                urls = media.concat(matches.map(u => u.replace(/\\\\/g, '')));
               } else {
                 urls = Array.from(document.images)
                   .filter(i => i.complete && i.naturalWidth >= 80 && i.naturalHeight >= 60)
@@ -736,7 +743,7 @@ class MainActivity : Activity() {
                 clipEl.playsInline=true;
                 clipEl.style.display='block';
                 clipEl.play().catch(()=>{});
-                imageStatus.textContent='Анимированный GIF загружен';
+                imageStatus.textContent='Анимация запущена';
               }else{
                 imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF загружен':'Фото загружено')+' · '+(Number(imageLevel.value)>=4?'18+':'выбранная тема');};
                 imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Файл не загрузился. Попробуй другой результат.';};
@@ -748,7 +755,7 @@ class MainActivity : Activity() {
               const request=++imageRequest,n=Number(imageLevel.value);
               if(n>=4&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
               const query=n>=4?makeAdultSearchQuery():(imageThemes[n]||imageThemes[0]).query;
-              const searchMode=n===4?mediaMode:'image';
+              const searchMode=n>=4?mediaMode:'image';
               imageEl.style.display='none';videoEl.style.display='none';videoEl.src='about:blank';clipEl.pause();clipEl.removeAttribute('src');clipEl.load();clipEl.style.display='none';imageEl.removeAttribute('src');
               generatedQuery.textContent=query; imageStatus.textContent='Ищу один случайный результат по сформированному запросу…';
               if(imageTimeout)clearTimeout(imageTimeout);
