@@ -116,7 +116,7 @@ class MainActivity : Activity() {
           categorySelect.addEventListener('change', captureCatalog);
           itemSelect.addEventListener('change', function () {
             populateEnchantments();
-            const match = itemSelect.value.match(/^T([2-8])_/);
+            const match = itemSelect.value.match(/^T([1-8])_/);
             if (match && tier.value !== 'all' && tier.value !== match[1]) {
               tier.value = match[1];
               localStorage.setItem('albionTierFilter', tier.value);
