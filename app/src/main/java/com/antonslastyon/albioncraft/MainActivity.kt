@@ -721,7 +721,6 @@ class MainActivity : Activity() {
               const appearance=randomFrom(appearanceDictionary);
               const styling=randomFrom(stylingDictionary);
               const environment=randomFrom(environmentDictionary);
-              const pose=randomFrom(poseDictionary);
               const age=ageSelect.value;
               const race=raceSelect.value==='any ethnicity'?randomFrom(['European appearance','East Asian appearance','South Asian appearance','African appearance','Latina appearance','Middle Eastern appearance','Southeast Asian appearance','mixed-heritage appearance']):raceSelect.value;
               const pose=poseSelect.value;
