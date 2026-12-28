@@ -135,7 +135,6 @@ class MainActivity : Activity() {
           function selectedRecipe() {
             const base = current();
             const level = Number(enchantment.value || 0);
-            if (!level) return base;
             const recipe = enchantData[base.id] && enchantData[base.id][String(level)];
             if (!recipe) return base;
             const ingredients = recipe.ingredients.map(material => {
@@ -151,7 +150,7 @@ class MainActivity : Activity() {
             });
             return {
               ...base,
-              id: base.id + '@' + level,
+              id: level ? base.id + '@' + level : base.id,
               yield: recipe.yield || base.yield,
               focus: recipe.focus || 0,
               ingredients: ingredients,
