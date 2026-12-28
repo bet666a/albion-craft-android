@@ -54,14 +54,12 @@ class MainActivity : Activity() {
                 val siteFilter = domains.joinToString(" OR ") { "site:$it" }
                 val siteQuery = if (siteFilter.isNotBlank()) "$q ($siteFilter)" else q
                 val url = if (adultSearch) {
+                    // Candidate extraction below is built for Bing image cards, not DuckDuckGo markup.
                     val searchEncoded = java.net.URLEncoder.encode(
                         if (mediaType == "gif") "$siteQuery animated gif" else siteQuery,
                         "UTF-8"
                     )
-                    when (mediaType) {
-                        "video" -> "https://duckduckgo.com/?q=$searchEncoded&iax=videos&ia=videos"
-                        else -> "https://duckduckgo.com/?q=$searchEncoded&iax=images&ia=images"
-                    }
+                    "https://www.bing.com/images/search?q=$searchEncoded"
                 } else when (mediaType) {
                     "gif" -> {
                         activeGifQuery = q
@@ -1324,6 +1322,7 @@ class MainActivity : Activity() {
                                       <button id="adultSearchNow" style="width:100%;padding:16px;background:#d9ad55;color:#172033;font-weight:bold;font-size:18px">дрочить!</button>
                                       <div id="adultStatus" style="margin:12px 0;color:#aab8cc">Сначала подтверди возраст 18+.</div>
                                       <div id="adultPrompt" style="padding:12px;background:#17243a;border-radius:10px;overflow-wrap:anywhere">Здесь появится случайный запрос.</div>
+                                      <div style="min-height:220px;margin-top:14px;display:flex;align-items:center;justify-content:center;background:#080e18;border-radius:14px;overflow:hidden"><img id="adultFallbackResult" style="display:none;max-width:100%;max-height:70vh;object-fit:contain"></div>
                                       <div id="adultGate" style="position:fixed;inset:0;z-index:100000;background:#000e;display:flex;align-items:center;justify-content:center;padding:20px"><div style="max-width:400px;background:#17243a;border:1px solid #52617a;border-radius:18px;padding:22px"><h2>Только 18+</h2><p>Подтверди, что тебе исполнилось 18 лет.</p><button id="adultConfirm" style="width:100%;padding:14px;background:#d9ad55;color:#172033">Мне есть 18 лет</button></div></div>
                                     `;
                                     const sites = ['pornhub.com','xvideos.com','xnxx.com','xhamster.com','redtube.com','youporn.com','tube8.com','spankbang.com','motherless.com','eporner.com','tnaflix.com','porn.com','porntrex.com','thumbzilla.com','hclips.com','sex.com','xgroovy.com','vporn.com','porndig.com','pornone.com','beeg.com','drtuber.com','nuvid.com','keezmovies.com','fapello.com','faphouse.com','fapnation.com','adultempire.com','bangbros.com','brazzers.com','realitykings.com','naughtyamerica.com','teamskeet.com','digitalplayground.com','wicked.com','evilangel.com','fakehub.com','julesjordan.com','mofos.com','nubiles.net','vixen.com','tushy.com','blacked.com','deeper.com','slayed.com','girlsway.com','lesbea.com','pornhd.com','pornmd.com','pornhd3x.com','fux.com','xvideos.red','pornrabbit.com','pornhits.com','sexvid.xxx','pornheed.com','nudevista.com','xvideos2.com','pornflip.com'];
@@ -1344,7 +1343,17 @@ class MainActivity : Activity() {
                                       $('adultPrompt').textContent=prompt+' · site: '+domain;
                                       $('adultStatus').textContent='Открываю поиск на '+domain+'…';
                                       const query='site:'+domain+' '+prompt;
-                                      if(window.AlbionBridge && window.AlbionBridge.searchGoogleImage) window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domain+'|'+query,mode,Date.now());
+                                      const requestId=Date.now();
+                                      const result=$('adultFallbackResult');
+                                      result.style.display='none'; result.removeAttribute('src');
+                                      window.__albionGoogleImageResult=function(url,returnedId){
+                                        if(returnedId!==requestId)return;
+                                        if(!url){$('adultStatus').textContent='Не удалось извлечь изображение из результатов. Нажми «дрочить!» ещё раз.';return;}
+                                        result.onload=function(){$('adultStatus').textContent='Изображение найдено на '+domain;};
+                                        result.onerror=function(){$('adultStatus').textContent='Сайт не разрешил загрузку файла. Попробуй ещё раз.';};
+                                        result.src=url; result.style.display='block';
+                                      };
+                                      if(window.AlbionBridge && window.AlbionBridge.searchGoogleImage) window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domain+'|'+query,mode,requestId);
                                       else { $('adultStatus').textContent='Поиск недоступен: Android-мост не подключён.'; }
                                     };
                                     return imagePage;
