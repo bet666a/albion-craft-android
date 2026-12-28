@@ -4,6 +4,8 @@ import android.app.Activity
 import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
 import android.webkit.JavascriptInterface
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -28,6 +30,14 @@ class MainActivity : Activity() {
     }
 
     inner class AlbionBridge {
+        @JavascriptInterface fun openGoogleImages(query: String) {
+            try {
+                val safeQuery = if (query.isBlank()) "random art" else query.take(120)
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?tbm=isch&q=" + java.net.URLEncoder.encode(safeQuery, "UTF-8")))
+                startActivity(intent)
+            } catch (_: Exception) {}
+        }
+
         @JavascriptInterface fun setPlayer(id: String, name: String, server: String) {
             val prefs = getSharedPreferences("albion_killboard", MODE_PRIVATE)
             val changed = prefs.getString("player_id", null) != id || prefs.getString("server", "europe") != server
@@ -521,56 +531,48 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Обновить».</div><img id="albionRandomImage" alt="Случайное изображение" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">Максимум — взрослый мрачный арт, хоррор и провокационные художественные образы; без откровенной порнографии и реальных сцен насилия.</div></section>';
+            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><label style="display:block;margin:12px 0 6px">Источник</label><select id="albionImageSource" style="width:100%;padding:12px;border-radius:12px;background:#17243a;color:#eef3ff;border:1px solid #607089"><option value="commons">Случайные изображения из открытой галереи</option><option value="google">Google Картинки (поиск в браузере)</option></select><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери источник и нажми «Обновить».</div><img id="albionRandomImage" alt="Случайное изображение" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">Google Картинки открываются в браузере. Случайная галерея использует открытые изображения Wikimedia Commons. Источники onion-сети не подключаются.</div></section>';
             document.body.appendChild(imagePage);
             const imageButton=imagePage.querySelector('#albionRandomRefresh');
             const imageEl=imagePage.querySelector('#albionRandomImage');
             const imageStatus=imagePage.querySelector('#albionRandomStatus');
             const imageLevel=imagePage.querySelector('#albionImageLevel');
             const imageLevelText=imagePage.querySelector('#albionImageLevelText');
+            const imageSource=imagePage.querySelector('#albionImageSource');
             const imageThemes=[
-              {name:'Лайт',seed:'nature'},
-              {name:'Мрачное',seed:'dark'},
-              {name:'Хоррор',seed:'horror'},
-              {name:'Экстрим',seed:'nightmare'},
-              {name:'18+ арт',seed:'adult-art'}
+              {name:'Лайт',query:'nature landscape'},
+              {name:'Мрачное',query:'gothic dark art'},
+              {name:'Хоррор',query:'horror fantasy creature art'},
+              {name:'Экстрим',query:'dark fantasy nightmare art'},
+              {name:'18+ арт',query:'adult gothic fantasy art'}
             ];
             imageLevel.oninput=()=>{imageLevelText.textContent=imageThemes[Number(imageLevel.value)].name;};
-            let imageRequest=0, imageTimer=null;
-            imageButton.onclick=()=>{
+            let imageRequest=0;
+            imageButton.onclick=async()=>{
               const request=++imageRequest;
               const theme=imageThemes[Number(imageLevel.value)]||imageThemes[0];
-              const seed=theme.seed+'-'+Date.now()+'-'+Math.floor(Math.random()*1e9);
-              const sources=[
-                'https://picsum.photos/seed/'+encodeURIComponent(seed)+'/1200/1600',
-                'https://picsum.photos/1200/1600?random='+Date.now(),
-                'https://placehold.co/1200x1600/101827/eef3ff?text=Image+service+unavailable'
-              ];
-              let sourceIndex=0;
-              imageStatus.textContent='Загружаю изображение: '+theme.name+'…';
+              if(imageSource.value==='google'){
+                imageStatus.textContent='Открываю Google Картинки…';
+                if(window.AlbionBridge&&window.AlbionBridge.openGoogleImages)window.AlbionBridge.openGoogleImages(theme.query);
+                else imageStatus.textContent='Не удалось открыть браузер.';
+                return;
+              }
+              imageStatus.textContent='Ищу случайное изображение: '+theme.name+'…';
               imageEl.style.display='none';
-              if(imageTimer)clearTimeout(imageTimer);
-              const loadNext=()=>{
+              try{
+                const api='https://commons.wikimedia.org/w/api.php?action=query&generator=random&grnnamespace=6&grnlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=1400&format=json&origin=*';
+                const response=await fetch(api,{cache:'no-store'});
+                if(!response.ok)throw new Error('HTTP '+response.status);
+                const data=await response.json();
                 if(request!==imageRequest)return;
-                if(sourceIndex>=sources.length){imageStatus.textContent='Не удалось загрузить картинку. Проверь интернет и повтори попытку.';return;}
-                const src=sources[sourceIndex++];
-                imageStatus.textContent='Подключаю источник '+sourceIndex+' из '+sources.length+'…';
-                let settled=false;
-                if(imageTimer)clearTimeout(imageTimer);
-                imageTimer=setTimeout(()=>{if(!settled){settled=true;loadNext();}},12000);
-                imageEl.onload=()=>{
-                  if(request!==imageRequest||settled)return;
-                  settled=true;clearTimeout(imageTimer);
-                  imageEl.style.display='block';
-                  imageStatus.textContent='Изображение загружено · '+theme.name;
-                };
-                imageEl.onerror=()=>{
-                  if(request!==imageRequest||settled)return;
-                  settled=true;clearTimeout(imageTimer);loadNext();
-                };
+                const pages=data&&data.query&&data.query.pages?Object.values(data.query.pages):[];
+                const page=pages.find(p=>p.imageinfo&&p.imageinfo[0]&&(p.imageinfo[0].thumburl||p.imageinfo[0].url));
+                if(!page)throw new Error('Нет изображения в ответе');
+                const src=page.imageinfo[0].thumburl||page.imageinfo[0].url;
+                imageEl.onload=()=>{if(request===imageRequest){imageEl.style.display='block';imageStatus.textContent='Изображение загружено · '+theme.name;}};
+                imageEl.onerror=()=>{if(request===imageRequest)imageStatus.textContent='Галерея вернула недоступный файл. Нажми «Обновить» ещё раз.';};
                 imageEl.src=src;
-              };
-              loadNext();
+              }catch(e){if(request===imageRequest)imageStatus.textContent='Галерея не ответила: '+String(e.message||e)+'. Попробуй Google Картинки или повтори попытку.';}
             };
             const showPage = page => {
               originalChildren.forEach(el => el.style.display = page === 'craft' ? '' : 'none');
