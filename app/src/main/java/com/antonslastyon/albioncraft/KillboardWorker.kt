@@ -66,7 +66,7 @@ class KillboardWorker(context: Context, params: WorkerParameters) : Worker(conte
     }
     private fun fetchArray(url: String) = JSONArray(fetchText(url))
     private fun fetchObject(url: String) = JSONObject(fetchText(url))
-    private fun eventId(o: JSONObject?): String = o?.optString("EventId", o.optString("id", "")) ?: ""
+    private fun eventId(o: JSONObject?): String = if (o == null) "" else o.optString("EventId", o.optString("id", ""))
 
     private fun collectNew(items: JSONArray, lastId: String): List<String> {
         val result = mutableListOf<String>()
