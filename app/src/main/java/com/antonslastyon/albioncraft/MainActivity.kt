@@ -425,6 +425,7 @@ class MainActivity : Activity() {
               <div class="kb-muted">Персональные убийства, смерти и оценка стоимости предметов</div>
               <div class="kb-row">
                 <select id="kbServer"><option value="europe">Europe</option><option value="west">West</option><option value="east">East</option></select>
+                <select id="kbCity"><option>Caerleon</option><option>Bridgewatch</option><option>Fort Sterling</option><option>Lymhurst</option><option>Martlock</option><option>Thetford</option><option>Brecilien</option><option>Black Market</option></select>
                 <input id="kbPlayer" placeholder="Имя персонажа">
                 <button id="kbSearch">Найти</button>
               </div>
@@ -465,6 +466,7 @@ class MainActivity : Activity() {
             try {
               const saved = JSON.parse(localStorage.getItem('albionKbPlayer') || 'null');
               if (saved) { player=saved; $('kbServer').value=saved.server||'europe'; $('kbPlayer').value=saved.name||''; }
+              $('kbCity').value=localStorage.getItem('albionKbCity')||'Caerleon';
             } catch (_) {}
             const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
             const api = () => gameHosts[$('kbServer').value] || gameHosts.europe;
@@ -512,10 +514,10 @@ class MainActivity : Activity() {
               for(let i=0;i<unique.length;i+=80){
                 const chunk=unique.slice(i,i+80);
                 try{
-                  const rows=await getJson('https://'+host+'/api/v2/stats/prices/'+chunk.map(encodeURIComponent).join(',')+'.json');
+                  const rows=await getJson('https://'+host+'/api/v2/stats/prices/'+chunk.map(encodeURIComponent).join(',')+'.json?locations='+encodeURIComponent($('kbCity').value)+'&qualities=1,2,3,4,5');
                   (Array.isArray(rows)?rows:[]).forEach(r=>{
                     const p=Number(r.sell_price_min||r.buy_price_max||0);
-                    if(p>0 && (!map[r.item_id]||p<map[r.item_id]))map[r.item_id]=p;
+                    if(p>0 && r.city===$('kbCity').value && (!map[r.item_id]||p<map[r.item_id]))map[r.item_id]=p;
                   });
                 }catch(_){}
               }
@@ -554,7 +556,7 @@ class MainActivity : Activity() {
                 let d=ev;
                 if(id)d=await getJson(api()+'/events/'+encodeURIComponent(id));
                 const killer=d.Killer||{}, victim=d.Victim||{};
-                const participants=Array.isArray(d.Participants)?d.Participants:[];
+                const participants=Array.isArray(d.Participants)?d.Participants:(Array.isArray(d.GroupMembers)?d.GroupMembers:[]);
                 const kItems=slots(killer.Equipment),vItems=slots(victim.Equipment);
                 const kInv=Array.isArray(killer.Inventory)?killer.Inventory:[],vInv=Array.isArray(victim.Inventory)?victim.Inventory:[];
                 const all=kItems.concat(vItems).map(x=>x.id).concat(kInv.concat(vInv).map(x=>x.Type||x.type||''));
@@ -574,6 +576,7 @@ class MainActivity : Activity() {
             $('kbDeaths').onclick=()=>{mode='deaths';$('kbDeaths').classList.add('active');$('kbKills').classList.remove('active');loadEvents();};
             $('kbReload').onclick=loadEvents;
             $('kbServer').onchange=()=>{if(player){player.server=$('kbServer').value;localStorage.setItem('albionKbPlayer',JSON.stringify(player));loadEvents();}};
+            $('kbCity').onchange=()=>{localStorage.setItem('albionKbCity',$('kbCity').value);};
             if(player)$('kbChosen').textContent='Персонаж: '+player.name+' · '+player.server;
           })();
 
