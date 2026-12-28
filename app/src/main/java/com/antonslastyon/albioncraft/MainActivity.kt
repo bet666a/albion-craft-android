@@ -633,7 +633,7 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайный контент</h2><button id="albionRandomRefresh">Найти</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionMediaControls" style="display:none;margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.06)"><div style="font-weight:700;margin-bottom:10px">Настройки 18+</div><label style="display:block;margin-bottom:8px">Тематика</label><select id="albionAdultTheme" style="width:100%;padding:12px;border-radius:12px;background:#17243a;color:#fff;border:1px solid #66758b"><option value="adult glamour photography">Гламурная эротика</option><option value="adult boudoir photography">Boudoir / будуар</option><option value="adult lingerie fashion photography">Нижнее бельё / lingerie</option><option value="adult artistic nude fine art photography">Художественная ню-фотография</option><option value="adult sensual romantic photography">Чувственная романтическая съёмка</option><option value="adult cosplay glamour photography">Косплей 18+</option></select><div style="margin:14px 0 8px;font-weight:600">Формат</div><div style="display:flex;gap:8px"><button type="button" class="albionMediaMode active" data-mode="image" style="flex:1">Фото</button><button type="button" class="albionMediaMode" data-mode="gif" style="flex:1">GIF</button><button type="button" class="albionMediaMode" data-mode="video" style="flex:1">Видео</button></div><div style="font-size:12px;color:#aab8cc;margin-top:10px">Показывается один случайный результат прямо в этой вкладке.</div></div><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Найти».</div><div id="albionPhotoFrame" style="width:100%;min-height:260px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden"><img id="albionRandomImage" alt="Случайный контент" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain"><iframe id="albionRandomVideo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="display:none;width:100%;aspect-ratio:16/9;border:0"></iframe><video id="albionRandomClip" playsinline muted loop controls style="display:none;width:100%;max-height:78vh;background:#000"></video></div><div id="albionAdultModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:22px"><div style="width:100%;max-width:420px;background:#17243a;border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:22px;box-shadow:0 20px 60px #000"><h2 style="margin:0 0 12px">Раздел 18+</h2><p style="color:#c2ccda">Подтверди, что тебе исполнилось 18 лет. Здесь доступны только легальные материалы с совершеннолетними участниками.</p><div style="display:flex;gap:10px;margin-top:20px"><button id="albionAdultCancel" style="flex:1">Отмена</button><button id="albionAdultConfirm" style="flex:1">Мне 18+</button></div></div></div><div style="font-size:11px;color:#8998ad;margin-top:10px">Для GIF используется поиск анимированных изображений, для видео — видеорезультаты Google. Доступность зависит от источника и сети.</div></section>';
+            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайный контент</h2><button id="albionRandomRefresh">Найти</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="5" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;gap:3px;font-size:11px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ мягко</span><span>18+ смело</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionMediaControls" style="display:none;margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.06)"><div style="font-weight:700;margin-bottom:10px">Настройки 18+</div><label style="display:block;margin-bottom:8px">Тематика</label><select id="albionAdultTheme" style="width:100%;padding:12px;border-radius:12px;background:#17243a;color:#fff;border:1px solid #66758b"><option value="adult glamour photography">Гламурная эротика</option><option value="adult boudoir photography">Boudoir / будуар</option><option value="adult lingerie fashion photography">Нижнее бельё / lingerie</option><option value="adult artistic nude fine art photography">Художественная ню-фотография</option><option value="adult sensual romantic photography">Чувственная романтическая съёмка</option><option value="adult cosplay glamour photography">Косплей 18+</option></select><div style="margin:14px 0 8px;font-weight:600">Формат</div><div style="display:flex;gap:8px"><button type="button" class="albionMediaMode active" data-mode="image" style="flex:1">Фото</button><button type="button" class="albionMediaMode" data-mode="gif" style="flex:1">GIF</button><button type="button" class="albionMediaMode" data-mode="video" style="flex:1">Видео</button></div><div style="font-size:12px;color:#aab8cc;margin-top:10px">Показывается один случайный результат прямо в этой вкладке.</div></div><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Найти».</div><div style="margin:10px 0 14px;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)"><div style="font-size:12px;color:#aab8cc;margin-bottom:6px">Поисковый запрос</div><div id="albionGeneratedQuery" style="font-size:14px;line-height:1.45;overflow-wrap:anywhere;color:#eef3ff">Появится после нажатия «Найти»</div></div><div id="albionPhotoFrame" style="width:100%;min-height:260px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden"><img id="albionRandomImage" alt="Случайный контент" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain"><iframe id="albionRandomVideo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="display:none;width:100%;aspect-ratio:16/9;border:0"></iframe><video id="albionRandomClip" playsinline muted loop controls style="display:none;width:100%;max-height:78vh;background:#000"></video></div><div id="albionAdultModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:22px"><div style="width:100%;max-width:420px;background:#17243a;border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:22px;box-shadow:0 20px 60px #000"><h2 style="margin:0 0 12px">Раздел 18+</h2><p style="color:#c2ccda">Подтверди, что тебе исполнилось 18 лет. Здесь доступны только легальные материалы с совершеннолетними участниками.</p><div style="display:flex;gap:10px;margin-top:20px"><button id="albionAdultCancel" style="flex:1">Отмена</button><button id="albionAdultConfirm" style="flex:1">Мне 18+</button></div></div></div><div style="font-size:11px;color:#8998ad;margin-top:10px">Для GIF используется поиск анимированных изображений, для видео — видеорезультаты Google. Доступность зависит от источника и сети.</div></section>';
             document.body.appendChild(imagePage);
             const imageButton=imagePage.querySelector('#albionRandomRefresh');
             const imageEl=imagePage.querySelector('#albionRandomImage');
@@ -652,31 +652,48 @@ class MainActivity : Activity() {
               {name:'Мрачное',query:'gothic dark fashion photography'},
               {name:'Хоррор',query:'horror creature makeup photography'},
               {name:'Экстрим',query:'dark surreal horror art photography'},
-              {name:'18+',query:''}
+              {name:'18+ мягко',query:''},
+              {name:'18+ смело',query:''}
             ];
-            const makeDictionary=(a,b,c)=>{const out=[];for(const x of a)for(const y of b)for(const z of c){out.push(x+' '+y+' '+z);if(out.length===1000)return out;}return out;};
             const randomFrom=a=>a[Math.floor(Math.random()*a.length)];
-            // Four independent 1,000-entry dictionaries. Every generated query always specifies adults.
-            const raceDictionary=makeDictionary(
-              ['Black adult model','East Asian adult model','South Asian adult model','Latina adult model','Mediterranean adult model','Middle Eastern adult model','White European adult model','Southeast Asian adult model','Indigenous adult model','mixed-heritage adult model'],
-              ['fashion casting','glamour editorial','fine-art portrait','studio model portfolio','cinematic portrait','professional magazine shoot','natural-light editorial','high-fashion photography','beauty editorial','boudoir-style portrait'],
-              ['photography','studio photography','magazine photography','editorial photography','portrait photography','soft-light photography','cinematic photography','high-end portfolio','art photography','professional photoshoot']
+            const makeDictionary=(a,b,c)=>{const out=[];for(const x of a)for(const y of b)for(const z of c){out.push(x+' '+y+' '+z);if(out.length===1000)return out;}return out;};
+            // Each category is a real 1,000-entry dictionary (10 x 10 x 10 unique combinations).
+            const appearanceDictionary=makeDictionary(
+              ['adult woman model','adult man model','adult androgynous model','adult plus-size model','adult athletic model','adult petite model','adult mature model','adult curvy model','adult muscular model','adult alternative model'],
+              ['European appearance','East Asian appearance','South Asian appearance','African appearance','Latina appearance','Middle Eastern appearance','Mediterranean appearance','Southeast Asian appearance','mixed-heritage appearance','freckled natural appearance'],
+              ['editorial casting','fashion portfolio','glamour portrait','cinematic portrait','beauty campaign','fine-art portrait','professional studio shoot','magazine editorial','natural-light portrait','high-fashion campaign']
             );
-            const descriptionDictionary=makeDictionary(
+            const stylingDictionary=makeDictionary(
               ['long dark hair','short blonde hair','curly auburn hair','black bob haircut','long wavy brown hair','silver hair','braided hair','natural curls','red hair','dark pixie haircut'],
-              ['athletic build','slim build','curvy build','strong build','petite adult model','tall adult model','mature adult appearance','freckles and natural makeup','dramatic makeup','minimal makeup'],
-              ['elegant evening styling','silk robe styling','fashion lingerie styling','classic glamour styling','minimal studio styling','vintage-inspired styling','modern editorial styling','soft romantic styling','high-fashion styling','tasteful fine-art styling']
+              ['natural makeup','dramatic makeup','smoky eye makeup','freckles','tattoo-inspired styling','minimal makeup','glam makeup','wet-look hairstyle','vintage makeup','editorial makeup'],
+              ['evening dress','silk robe','fashion lingerie','tailored suit','open-back gown','lace fashion styling','tasteful boudoir styling','glamour fashion styling','classic pin-up styling','artistic draped fabric']
+            );
+            const environmentDictionary=makeDictionary(
+              ['luxury hotel suite','modern loft apartment','professional photo studio','sunlit bedroom','dark velvet boudoir set','minimalist white room','rooftop at sunset','cinematic backstage set','warm candlelit interior','seaside villa'],
+              ['soft window light','warm ambient lighting','dramatic low-key lighting','golden-hour sunlight','neon accent lighting','softbox studio lighting','moody blue lighting','natural morning light','candlelit atmosphere','cinematic rim lighting'],
+              ['editorial photography set','luxury interior background','clean seamless backdrop','cinematic scene','fashion campaign setting','tasteful private portrait set','high-end magazine location','fine-art photography setting','romantic atmosphere','professional photoshoot environment']
             );
             const poseDictionary=makeDictionary(
-              ['standing full-length pose','seated portrait pose','over-the-shoulder pose','lying on side pose','kneeling editorial pose','walking candid pose','reclining on sofa pose','hands-in-hair pose','profile portrait pose','relaxed studio pose'],
+              ['standing full-length pose','seated portrait pose','over-the-shoulder pose','reclining on a sofa','kneeling editorial pose','walking candid pose','hands-in-hair pose','profile portrait pose','lying on side pose','relaxed leaning pose'],
               ['front view','three-quarter view','side profile','back view','looking over shoulder','eyes to camera','looking away from camera','dynamic fashion movement','relaxed natural posture','classic magazine composition'],
-              ['studio backdrop','window natural light','cinematic soft light','warm bedroom set','minimalist interior','fashion editorial set','luxury hotel interior','dark studio background','outdoor golden hour','fine-art photography lighting']
+              ['full-body framing','waist-up framing','close-up portrait','wide environmental shot','mirror composition','editorial crop','cinematic composition','symmetrical composition','candid composition','fine-art composition']
             );
-            const partnerDictionary=makeDictionary(
+            const ageDictionary=makeDictionary(
+              ['21-year-old adult','24-year-old adult','27-year-old adult','30-year-old adult','33-year-old adult','36-year-old adult','40-year-old adult','44-year-old adult','48-year-old adult','52-year-old adult'],
+              ['clearly adult appearance','mature adult appearance','young adult appearance','confident mature appearance','natural age-appropriate styling','professional adult model','experienced fashion model','adult glamour model','adult editorial model','adult portrait subject'],
+              ['studio portrait','fashion editorial','glamour photography','fine-art portrait','boudoir editorial','cinematic portrait','beauty campaign','magazine photoshoot','professional portfolio','natural-light photography']
+            );
+            const groupDictionary=makeDictionary(
               ['one adult model','two adult models','three adult models','four adult models','five adult models','six adult models','seven adult models','eight adult models','nine adult models','ten adult models'],
-              ['solo composition','duo composition','small group composition','editorial ensemble','balanced group arrangement','paired portrait arrangement','studio group portrait','fashion campaign composition','all participants clearly adults','consenting adult models'],
+              ['solo portrait composition','duo portrait composition','small group portrait','editorial ensemble','balanced group arrangement','paired fashion composition','studio group portrait','fashion campaign composition','all participants clearly adults','consenting adult models'],
               ['professional studio photography','glamour editorial photography','fashion magazine photoshoot','cinematic portrait session','fine-art group portrait','boudoir editorial photography','luxury campaign photography','natural-light photoshoot','tasteful adult glamour session','high-end photography']
             );
+            const ageCheck=imagePage.querySelector('#albionAgeCheck');
+            const adultModal=imagePage.querySelector('#albionAdultModal');
+            const adultControls=imagePage.querySelector('#albionMediaControls');
+            const adultTheme=imagePage.querySelector('#albionAdultTheme');
+            const generatedQuery=imagePage.querySelector('#albionGeneratedQuery');
+            let mediaMode='image',imageRequest=0,imageTimeout=null,adultAllowed=false;
             const setMediaMode=mode=>{
               mediaMode=mode;
               imagePage.querySelectorAll('.albionMediaMode').forEach(b=>{b.style.background=b.dataset.mode===mode?'#d9ad55':'#27364d';b.style.color=b.dataset.mode===mode?'#172033':'#fff';});
@@ -687,20 +704,23 @@ class MainActivity : Activity() {
               else if(!ageCheck.checked){adultAllowed=false;adultControls.style.display='none';imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;}
             };
             imagePage.querySelector('#albionAdultCancel').onclick=()=>{adultModal.style.display='none';ageCheck.checked=false;adultAllowed=false;};
-            imagePage.querySelector('#albionAdultConfirm').onclick=()=>{adultModal.style.display='none';adultAllowed=true;adultControls.style.display='block';imageLevel.value='4';imageLevelText.textContent='18+';};
+            imagePage.querySelector('#albionAdultConfirm').onclick=()=>{adultModal.style.display='none';adultAllowed=true;adultControls.style.display='block';imageLevel.value='4';imageLevelText.textContent='18+ мягко';};
             imageLevel.oninput=()=>{
               const n=Number(imageLevel.value);
-              if(n===4&&!adultAllowed){imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;imageStatus.textContent='Подтверди возраст в разделе 18+.';adultModal.style.display='flex';ageCheck.checked=true;return;}
+              if(n>=4&&!adultAllowed){imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;imageStatus.textContent='Для уровней 18+ подтверди возраст.';adultModal.style.display='flex';ageCheck.checked=true;return;}
               imageLevelText.textContent=imageThemes[n].name;
-              adultControls.style.display=(n===4&&adultAllowed)?'block':'none';
+              adultControls.style.display=(n>=4&&adultAllowed)?'block':'none';
             };
             const makeAdultSearchQuery=()=>{
-              const race=randomFrom(raceDictionary);
-              const description=randomFrom(descriptionDictionary);
+              const appearance=randomFrom(appearanceDictionary);
+              const styling=randomFrom(stylingDictionary);
+              const environment=randomFrom(environmentDictionary);
               const pose=randomFrom(poseDictionary);
-              const group=randomFrom(partnerDictionary);
+              const age=randomFrom(ageDictionary);
+              const group=randomFrom(groupDictionary);
               const theme=adultTheme.value;
-              return 'adults age 25 and older, '+race+', '+description+', '+pose+', '+group+', '+theme+', legal consensual adult glamour and fine-art photography, no minors';
+              const intensity=Number(imageLevel.value)===5?'more daring sensual adult glamour, implied intimacy, non-explicit':'tasteful sensual adult glamour, romantic boudoir mood, non-explicit';
+              return [appearance,age,styling,environment,pose,group,theme,intensity,'all depicted people are adults aged 21 or older, consensual, legal photography'].join(', ');
             };
             window.__albionGoogleImageResult=(url,requestId)=>{
               if(requestId!==imageRequest)return;
@@ -723,7 +743,7 @@ class MainActivity : Activity() {
                 clipEl.play().catch(()=>{});
                 imageStatus.textContent='Анимированный GIF загружен';
               }else{
-                imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF загружен':'Фото загружено')+' · '+(Number(imageLevel.value)===4?'18+':'выбранная тема');};
+                imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF загружен':'Фото загружено')+' · '+(Number(imageLevel.value)>=4?'18+':'выбранная тема');};
                 imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Файл не загрузился. Попробуй другой результат.';};
                 imageEl.src=url;
                 imageEl.style.display='block';
@@ -731,11 +751,11 @@ class MainActivity : Activity() {
             };
             imageButton.onclick=()=>{
               const request=++imageRequest,n=Number(imageLevel.value);
-              if(n===4&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
-              const query=n===4?makeAdultSearchQuery():(imageThemes[n]||imageThemes[0]).query;
+              if(n>=4&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
+              const query=n>=4?makeAdultSearchQuery():(imageThemes[n]||imageThemes[0]).query;
               const searchMode=n===4?mediaMode:'image';
               imageEl.style.display='none';videoEl.style.display='none';videoEl.src='about:blank';clipEl.pause();clipEl.removeAttribute('src');clipEl.load();clipEl.style.display='none';imageEl.removeAttribute('src');
-              imageStatus.textContent='Составляю запрос из четырёх случайных параметров и ищу один результат…';
+              generatedQuery.textContent=query; imageStatus.textContent='Ищу один случайный результат по сформированному запросу…';
               if(imageTimeout)clearTimeout(imageTimeout);
               imageTimeout=setTimeout(()=>{if(request===imageRequest)imageStatus.textContent='Источник не ответил за 40 секунд. Попробуй ещё раз.';},40000);
               if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage(query,searchMode,request);
