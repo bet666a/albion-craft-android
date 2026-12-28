@@ -471,6 +471,7 @@ class MainActivity : Activity() {
               #killboardTab .kb-tabs button.active{background:#f2cc78}
             `;
             document.head.appendChild(style);
+             const glass=document.createElement('style'); glass.textContent='body{background:radial-gradient(ellipse at 15% 0%,#263e61,#101827 48%,#080d16)!important}#albionTopTabs{background:rgba(230,240,255,.09)!important;backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,.18)}#albionTopTabs button,#killboardTab button{border:1px solid rgba(255,255,255,.22)!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.07))!important;color:#f4f7ff!important;backdrop-filter:blur(18px)}#killboardTab{border:1px solid rgba(255,255,255,.2)!important;border-radius:28px!important;background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.045))!important;backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%)}#killboardTab input,#killboardTab select{background:rgba(5,12,24,.38)!important;border:1px solid rgba(255,255,255,.2)!important;border-radius:16px!important;color:#f7f9ff!important}#killboardTab .kb-event,#killboardTab .kb-item{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:13px;margin:9px 0}#killboardTab .kb-muted{color:rgba(235,242,255,.68)}'; document.head.appendChild(glass);
             const root = document.createElement('section');
             root.id = 'killboardTab';
             root.innerHTML = `
@@ -634,7 +635,17 @@ class MainActivity : Activity() {
                 box.dataset.loaded='1';
               }catch(e){box.innerHTML='<div class="kb-muted">Ошибка подробного отчёта: '+esc(e.message)+'</div>';}
             }
-            $('kbKills').onclick=()=>{mode='kills';$('kbKills').classList.add('active');$('kbDeaths').classList.remove('active');loadEvents();};
+            $('kbKills').onclick=()=>{             const expensiveButton=document.createElement('button');
+             expensiveButton.id='kbExpensive'; expensiveButton.textContent='💎 Дорогие убийства';
+             $('kbReload').after(expensiveButton);
+             const expensivePanel=document.createElement('div'); expensivePanel.id='kbExpensivePanel'; expensivePanel.style.display='none';
+             $('kbEvents').after(expensivePanel);
+             function renderExpensiveReports(){
+               let reports=[]; try{reports=JSON.parse(window.AlbionBridge?window.AlbionBridge.getExpensiveReports():'[]');}catch(_){}
+               expensivePanel.innerHTML=reports.length?reports.map(r=>'<article class="kb-event"><b>💎 '+Number(r.value||0).toLocaleString('en-US')+' серебра</b><div>'+esc(r.victim)+' · '+esc(r.date)+'</div><div class="kb-muted">Убийца: '+esc(r.killer)+' · Слава: '+Number(r.fame||0).toLocaleString('en-US')+'</div><details><summary>Состав потерь</summary>'+(r.items||[]).map(x=>'<div class="kb-item"><img src="https://render.albiononline.com/v1/item/'+encodeURIComponent(x.id)+'?quality='+x.quality+'&size=64"><span>'+esc(x.id)+' ×'+x.count+' · '+Number(x.value||0).toLocaleString('en-US')+'</span></div>').join('')+'</details></article>').join(''):'<div class="kb-muted">Пока нет убийств дороже 10 млн. Проверка примерно раз в 15 минут.</div>';
+             }
+             expensiveButton.onclick=()=>{const open=expensivePanel.style.display!=='none';expensivePanel.style.display=open?'none':'block';$('kbEvents').style.display=open?'':'none';if(!open)renderExpensiveReports();};
+mode='kills';$('kbKills').classList.add('active');$('kbDeaths').classList.remove('active');loadEvents();};
             $('kbDeaths').onclick=()=>{mode='deaths';$('kbDeaths').classList.add('active');$('kbKills').classList.remove('active');loadEvents();};
             $('kbReload').onclick=loadEvents;
             $('kbNotify').onchange=()=>{localStorage.setItem('albionKbNotify',$('kbNotify').checked?'1':'0');if(window.AlbionBridge)window.AlbionBridge.setMonitoring($('kbNotify').checked);};
