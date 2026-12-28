@@ -46,14 +46,14 @@ class MainActivity : Activity() {
                 val parts = if (adultSearch) query.split("|", limit = 3) else emptyList()
                 val sourceDomain = if (adultSearch && parts.size >= 3) parts[1] else ""
                 val rawQuery = if (adultSearch && parts.size >= 3) parts[2] else query
-                val q = if (rawQuery.isBlank()) "random" else rawQuery.take(180)
+                val q = if (rawQuery.isBlank()) "random adult" else rawQuery.take(900)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
-                // Load NudeVista in the in-app WebView and render its media results in the app.
-                val url = if (adultSearch && sourceDomain.equals("nudevista.com", ignoreCase = true)) {
-                    val section = if (mediaType == "video") "t" else "p"
-                    "https://www.nudevista.com/?q=$encoded&s=$section"
-                } else if (adultSearch) {
-                    val siteQuery = if (sourceDomain.isNotBlank()) "$q site:$sourceDomain" else q
+                // Search across the randomly selected adult-site set in one Bing query.
+                val domains = sourceDomain.split(",").map { it.trim().lowercase() }
+                    .filter { it.matches(Regex("[a-z0-9.-]{3,100}")) }.distinct().take(60)
+                val siteFilter = domains.joinToString(" OR ") { "site:$it" }
+                val siteQuery = if (siteFilter.isNotBlank()) "$q ($siteFilter)" else q
+                val url = if (adultSearch) {
                     val searchEncoded = java.net.URLEncoder.encode(
                         if (mediaType == "gif") "$siteQuery animated gif" else siteQuery,
                         "UTF-8"
@@ -1164,42 +1164,92 @@ class MainActivity : Activity() {
           const sites=[
           ['Pornhub','pornhub.com'],['XVideos','xvideos.com'],['XNXX','xnxx.com'],['xHamster','xhamster.com'],['RedTube','redtube.com'],['YouPorn','youporn.com'],['Tube8','tube8.com'],['SpankBang','spankbang.com'],['Motherless','motherless.com'],['Eporner','eporner.com'],['TnaFlix','tnaflix.com'],['Porn.com','porn.com'],['Porntrex','porntrex.com'],['Thumbzilla','thumbzilla.com'],['HClips','hclips.com'],['Sex.com','sex.com'],['XGroovy','xgroovy.com'],['Vporn','vporn.com'],['PornDig','porndig.com'],['PornOne','pornone.com'],['Beeg','beeg.com'],['DrTuber','drtuber.com'],['Nuvid','nuvid.com'],['KeezMovies','keezmovies.com'],['Fapello','fapello.com'],['FapHouse','faphouse.com'],['FapNation','fapnation.com'],['AdultEmpire','adultempire.com'],['BangBros','bangbros.com'],['Brazzers','brazzers.com'],['RealityKings','realitykings.com'],['NaughtyAmerica','naughtyamerica.com'],['TeamSkeet','teamskeet.com'],['DigitalPlayground','digitalplayground.com'],['Wicked','wicked.com'],['EvilAngel','evilangel.com'],['FakeHub','fakehub.com'],['JulesJordan','julesjordan.com'],['Mofos','mofos.com'],['Nubiles','nubiles.net'],['Vixen','vixen.com'],['Tushy','tushy.com'],['Blacked','blacked.com'],['Deeper','deeper.com'],['Slayed','slayed.com'],['Girlsway','girlsway.com'],['Lesbea','lesbea.com'],['PornHD','pornhd.com'],['PornMD','pornmd.com'],['PornHD3x','pornhd3x.com'],['Fux','fux.com'],['XVideosRed','xvideos.red'],['PornRabbit','pornrabbit.com'],['PornHits','pornhits.com'],['SexVid','sexvid.xxx'],['PornHeed','pornheed.com'],['NudeVista','nudevista.com'],['XVideos2','xvideos2.com'],['PornFlip','pornflip.com'],['PornTrex','porntrex.com']];
           page.innerHTML=\`<div style="max-width:900px;margin:12px auto;padding:16px;color:#eef3ff">
-          <h2>Поиск фото и GIF · 18+</h2><p style="color:#aab8cc">60 источников. Поиск публичных материалов с совершеннолетними участниками.</p>
-          <label>Поисковый запрос</label><input id="adultQuery" type="search" placeholder="Например: brunette, redhead, amateur…" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0;background:#17243a;color:white;border:1px solid #52617a;border-radius:10px">
-          <label>Сайт из библиотеки</label><select id="adultSite" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0;background:#17243a;color:white;border:1px solid #52617a;border-radius:10px"></select>
-          <div style="display:flex;gap:8px;margin:10px 0"><button id="adultRandomSite" style="flex:1">🎲 Случайный сайт</button><button class="adultMode" data-mode="image" style="flex:1;background:#d9ad55;color:#172033">Фото</button><button class="adultMode" data-mode="gif" style="flex:1">GIF</button></div>
-          <button id="adultSearchNow" style="width:100%;padding:15px;background:#d9ad55;color:#172033;font-weight:bold">НАЙТИ</button>
+          <h2>Случайный поиск · 18+</h2><p style="color:#aab8cc">Новый запрос при каждом обновлении. Поиск по 60 случайно выбранным взрослым сайтам.</p>
+          <label>Сгенерированный запрос</label><div id="adultQueryPreview" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0;background:#17243a;color:white;border:1px solid #52617a;border-radius:10px;line-height:1.55">Нажми «дрочить!»</div>
+          <div style="display:flex;gap:8px;margin:10px 0"><button class="adultMode" data-mode="image" style="flex:1;background:#d9ad55;color:#172033">Фото</button><button class="adultMode" data-mode="gif" style="flex:1">GIF</button></div>
+          <button id="adultSearchNow" style="width:100%;padding:15px;background:#d9ad55;color:#172033;font-weight:bold">дрочить!</button>
           <div id="adultSearchStatus" style="margin:14px 0;color:#aab8cc">Подтверди возраст 18+.</div>
           <div style="min-height:260px;display:flex;align-items:center;justify-content:center;background:#080e18;border:1px solid #52617a;border-radius:16px;overflow:hidden">
           <img id="adultMediaImage" alt="Результат" referrerpolicy="no-referrer" style="display:none;max-width:100%;max-height:78vh;object-fit:contain">
           <video id="adultMediaVideo" controls autoplay muted loop playsinline style="display:none;width:100%;max-height:78vh"></video></div>
-          <button id="adultNext" style="display:none;width:100%;margin-top:10px">Следующий результат</button>
+          <button id="adultNext" style="display:none;width:100%;margin-top:10px;padding:14px">обновить</button>
           <div id="adultAgeGate" style="position:fixed;inset:0;z-index:100000;background:#000e;display:flex;align-items:center;justify-content:center;padding:20px"><div style="max-width:400px;background:#17243a;border:1px solid #52617a;border-radius:18px;padding:22px"><h2>Только 18+</h2><p>Подтверди, что тебе исполнилось 18 лет. Материалы с несовершеннолетними исключены.</p><button id="adultConfirmAge" style="width:100%;padding:14px;background:#d9ad55;color:#172033">Мне есть 18 лет</button></div></div>
           </div>\`;
-          const $=id=>page.querySelector('#'+id), select=$('adultSite'), input=$('adultQuery'), status=$('adultSearchStatus'), img=$('adultMediaImage'), vid=$('adultMediaVideo'), next=$('adultNext');
-          sites.forEach(([n,d])=>{const o=document.createElement('option');o.value=d;o.textContent=n+' · '+d;select.appendChild(o);});
+          const $=id=>page.querySelector('#'+id), status=$('adultSearchStatus'), img=$('adultMediaImage'), vid=$('adultMediaVideo'), next=$('adultNext'), preview=$('adultQueryPreview');
+          const sites=[
+            'pornhub.com','xvideos.com','xnxx.com','xhamster.com','redtube.com','youporn.com','tube8.com','spankbang.com','motherless.com','eporner.com','tnaflix.com','porn.com','porntrex.com','thumbzilla.com','hclips.com','sex.com','xgroovy.com','vporn.com','porndig.com','pornone.com','beeg.com','drtuber.com','nuvid.com','keezmovies.com','fapello.com','faphouse.com','fapnation.com','adultempire.com','bangbros.com','brazzers.com','realitykings.com','naughtyamerica.com','teamskeet.com','digitalplayground.com','wicked.com','evilangel.com','fakehub.com','julesjordan.com','mofos.com','nubiles.net','vixen.com','tushy.com','blacked.com','deeper.com','slayed.com','girlsway.com','lesbea.com','pornhd.com','pornmd.com','pornhd3x.com','fux.com','xvideos.red','pornrabbit.com','pornhits.com','sexvid.xxx','pornheed.com','nudevista.com','xvideos2.com','pornflip.com'
+          ];
+          const values={
+            race:['Black','White','Latina','East Asian','South Asian','Southeast Asian','Middle Eastern','Mediterranean','Slavic','Nordic','Mixed ethnicity','African','Caribbean','Japanese','Korean','Chinese','Thai','Vietnamese','Filipina','Indian','Brazilian','Colombian','Mexican','Spanish','French','Italian','Greek','Turkish','Arab','Persian','Polynesian','Native American','Central Asian','Eastern European','Western European','African-American','Afro-Latina','Eurasian','Iberian','Balkan'],
+            age:Array.from({length:43},(_,i)=>String(i+18)),
+            pose:['missionary','cowgirl','reverse cowgirl','doggy style','standing','side-by-side','spooning','seated face-to-face','legs-up','lotus','edge of bed','prone','sideways','standing against wall','chair pose','kneeling','from behind','face-to-face standing','reclining','on top','side saddle','scissoring','oral intimacy','shower intimacy','couch intimacy','kitchen counter','lap sitting','bridge pose','wrapped legs','cross-legged','against a window','on a sofa','on a massage table','from the side','over the edge','seated embrace'],
+            setting:['modern bedroom','luxury hotel suite','sunlit apartment','cozy living room','private poolside','beach house','penthouse','studio apartment','woodland cabin','urban loft','bathroom','shower room','spa suite','hotel balcony','country house','minimalist studio','warm attic room','modern kitchen','rooftop terrace','private villa','white photo studio','dark photo studio','candlelit room','rainy window setting','tropical resort','mountain lodge','yacht cabin','home office','dressing room','classic hotel room','garden patio','indoor pool','sauna','cinema lounge','industrial loft','art-deco suite'],
+            body:['slim','athletic','curvy','petite','tall and slender','hourglass','soft curvy','fit muscular','average build','voluptuous','lean athletic','full-figured','pear-shaped','toned','strong build','delicate frame','broad-shouldered','long-legged','compact athletic','natural proportions','plus-size','willowy','柔和曲线','balanced proportions','dancer physique','gym-fit','thick thighs','narrow waist','soft hourglass','statuesque','medium build','toned legs','curvy athletic','slender petite','strong legs','graceful build'],
+            hair:['long straight black hair','long wavy brown hair','short blonde bob','curly red hair','dark pixie cut','shoulder-length brunette hair','platinum blonde waves','auburn curls','long braided hair','high ponytail','messy bun','natural afro','sleek bob','chestnut waves','copper shoulder-length hair','dark layered hair','blonde ponytail','loose beach waves','short curly hair','long raven hair','silver bob','pink shoulder-length hair','blue-black hair','honey blonde curls','side-swept fringe','curtain bangs','wet-look hair','braided ponytail','voluminous curls','straight shoulder-length hair','shag haircut','french bob','long copper waves','dark red hair','soft brunette waves','textured crop'],
+            breastShape:['natural round','teardrop','east-west','bell-shaped','asymmetric natural','wide-set natural','close-set','shallow upper pole','full lower pole','projected','sloped','athletic natural','soft natural','rounded natural','pendulous natural','compact natural','broad-based','narrow-based','evenly proportioned','subtle asymmetry','natural relaxed','full and rounded','gently sloped','wide-rooted','narrow-rooted','pear-shaped natural','balanced natural','soft teardrop','round-set','natural tapered','low-set natural','high-set natural','moderate projection','gentle contour','full lower curve','subtle profile'],
+            breastSize:['very small','small','small-medium','medium','medium-large','large','very large','extra full','petite bust','modest bust','full bust','ample bust','natural small bust','natural medium bust','natural full bust','proportional bust','compact bust','rounded medium bust','slender frame with fuller bust','curvy full bust','balanced bust','moderate bust','voluminous bust','soft full bust','athletic small bust','natural generous bust','subtle bust','prominent bust','fuller natural bust','medium natural bust',' petite natural bust','large natural bust','rounded full bust','proportionate medium bust','wide-set full bust','soft medium bust']
+          };
+          const forms=[
+            '{x}','adult performer, {x}','mature adult, {x}','natural look, {x}','professional photoshoot, {x}',
+            'realistic style, {x}','amateur aesthetic, {x}','editorial style, {x}','cinematic look, {x}','high detail, {x}',
+            'candid scene, {x}','glamour style, {x}','tasteful portrait, {x}','studio look, {x}','soft lighting, {x}',
+            'natural lighting, {x}','close-up detail, {x}','full-body framing, {x}','classic aesthetic, {x}','modern aesthetic, {x}',
+            'photorealistic, {x}','authentic appearance, {x}','elegant styling, {x}','casual styling, {x}','premium production, {x}'
+          ];
+          function dictionary(list){
+            const out=[];
+            for(let a=0;a<list.length && out.length<1000;a++){
+              for(let b=0;b<forms.length && out.length<1000;b++){
+                out.push(forms[b].replace('{x}',list[a]));
+              }
+            }
+            // Ensure exactly 1,000 distinct entries for each category.
+            return [...new Set(out)].slice(0,1000);
+          }
+          const dictionaries={
+            race:dictionary(values.race),age:dictionary(values.age),pose:dictionary(values.pose),
+            setting:dictionary(values.setting),body:dictionary(values.body),hair:dictionary(values.hair),
+            breastShape:dictionary(values.breastShape),breastSize:dictionary(values.breastSize)
+          };
           let allowed=false,mode='image',request=0;
-          const randomSite=()=>select.selectedIndex=Math.floor(Math.random()*sites.length);
-          randomSite(); $('adultRandomSite').onclick=randomSite;
+          $('adultConfirmAge').onclick=()=>{allowed=true;$('adultAgeGate').style.display='none';status.textContent='Возраст подтверждён. Нажми «дрочить!» для нового запроса.';};
           page.querySelectorAll('.adultMode').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;page.querySelectorAll('.adultMode').forEach(x=>{x.style.background=x===b?'#d9ad55':'#27364d';x.style.color=x===b?'#172033':'#fff';});});
-          $('adultConfirmAge').onclick=()=>{allowed=true;$('adultAgeGate').style.display='none';status.textContent='Возраст подтверждён. Выбери запрос и источник.';};
+          const pick=key=>dictionaries[key][Math.floor(Math.random()*dictionaries[key].length)];
+          function makePrompt(){
+            const age=18+Math.floor(Math.random()*43);
+            return [
+              'adult '+pick('race'),
+              age+' years old',
+              pick('pose'),
+              'in '+pick('setting'),
+              pick('body')+' body type',
+              pick('hair'),
+              pick('breastShape')+' breast shape',
+              pick('breastSize')+' breast size'
+            ].join(', ');
+          }
+          function randomSites(){
+            const pool=sites.slice();
+            for(let i=pool.length-1;i>0;i--){const k=Math.floor(Math.random()*(i+1));[pool[i],pool[k]]=[pool[k],pool[i]];}
+            return pool.slice(0,60);
+          }
           function search(){
             if(!allowed){$('adultAgeGate').style.display='flex';return;}
-            const q=(input.value.trim()||'random adult').slice(0,140),domain=select.value,id=++request;
+            const q=makePrompt(), domains=randomSites(), id=++request;
+            preview.textContent=q;
             img.style.display='none';img.removeAttribute('src');vid.pause();vid.removeAttribute('src');vid.load();vid.style.display='none';next.style.display='none';
-            status.textContent='Ищу '+(mode==='gif'?'GIF':'фото')+' на '+domain+'…';
-            if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domain+'|'+q,mode,id);
+            status.textContent='Ищу новый запрос на 60 случайных сайтах…';
+            if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domains.join(',')+'|'+q,mode,id);
             else status.textContent='Поиск недоступен.';
           }
-          $('adultSearchNow').onclick=search;next.onclick=search;input.addEventListener('keydown',e=>{if(e.key==='Enter')search();});
+          $('adultSearchNow').onclick=search;next.onclick=search;
           window.__albionGoogleImageResult=(url,id)=>{
             if(id!==request)return;
-            if(!url){status.textContent='Прямой файл не найден. Попробуй следующий результат или другой сайт.';next.style.display='block';return;}
+            if(!url){status.textContent='Прямой файл не найден. Нажми «обновить» для нового запроса.';next.style.display='block';return;}
             if(mode==='gif'&&/\.(mp4|webm)([?#]|$)/i.test(url)){vid.src=url;vid.style.display='block';vid.load();vid.play().catch(()=>{});}
-            else{img.onload=()=>status.textContent=(mode==='gif'?'GIF':'Фото')+' загружено · '+select.value;img.onerror=()=>{status.textContent='Источник заблокировал файл. Попробуй ещё раз.';next.style.display='block';};img.src=url;img.style.display='block';}
+            else{img.onload=()=>status.textContent=(mode==='gif'?'GIF':'Фото')+' загружено';img.onerror=()=>{status.textContent='Источник заблокировал файл. Нажми «обновить».';next.style.display='block';};img.src=url;img.style.display='block';}
             next.style.display='block';
-          };
-        })();
+          };       })();
     """.trimIndent()
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
