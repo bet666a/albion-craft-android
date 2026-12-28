@@ -734,11 +734,11 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайный контент</h2><button id="albionRandomRefresh">Найти</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="6" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;gap:3px;font-size:10px;color:#aab8cc"><span>Лайт</span><span>Мрак</span><span>Хоррор</span><span>Экстрим</span><span>18+ мягко</span><span>18+ смело</span><span>Tor</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionMediaControls" style="display:none;margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.06)"><div style="font-weight:700;margin-bottom:10px">Настройки 18+</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-<label style="display:block">Внешность / раса<select id="albionRace" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="European appearance">Европейская</option><option value="East Asian appearance">Восточноазиатская</option><option value="South Asian appearance">Южноазиатская</option><option value="African appearance">Африканская</option><option value="Latina appearance">Латиноамериканская</option><option value="Middle Eastern appearance">Ближневосточная</option><option value="Southeast Asian appearance">Юго-восточноазиатская</option><option value="mixed-heritage appearance">Смешанная внешность</option><option value="any ethnicity">Любая / случайная</option></select></label>
-<label style="display:block">Возраст<select id="albionAge" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="21-25 years old adult">21–25</option><option value="26-30 years old adult">26–30</option><option value="31-35 years old adult">31–35</option><option value="36-40 years old adult">36–40</option><option value="41-45 years old adult">41–45</option><option value="46-50 years old adult">46–50</option><option value="51+ years old adult">51+</option><option value="adult woman aged 21 or older, any adult age">Любой 21+</option></select></label>
-<label style="display:block">Поза / близость<select id="albionSexPose" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="sensual intimate embrace, fully consensual adult models">Чувственные объятия</option><option value="passionate kissing, consensual adult couple">Страстный поцелуй</option><option value="reclining close together on a bed, tasteful non-explicit pose">Лежат рядом на кровати</option><option value="close body contact in a romantic embrace, non-explicit">Тесные объятия</option><option value="sensual seated embrace, non-explicit adult pose">Объятия сидя</option><option value="standing face-to-face intimate pose, non-explicit">Стоя лицом друг к другу</option><option value="over-the-shoulder sensual pose, non-explicit">Поза через плечо</option><option value="any tasteful sensual adult pose">Случайная</option></select></label>
-<label style="display:block">Размер груди<select id="albionBreastSize" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="small natural breasts">Небольшая</option><option value="medium natural breasts">Средняя</option><option value="large breasts">Большая</option><option value="very large breasts">Очень большая</option><option value="any natural breast size">Любой</option></select></label></div>
+            imagePage.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайный контент</h2><button id="albionRandomRefresh">Найти</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="2" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#aab8cc"><span>Обычный поиск</span><span>18+</span><span>Tor / Deep Web</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionMediaControls" style="display:none;margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.06)"><div style="font-weight:700;margin-bottom:10px">Настройки 18+</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<label style="display:block">Внешность / раса<select id="albionRace" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="any ethnicity">Любая / случайная</option><option value="European appearance">Европейская</option><option value="East Asian appearance">Восточноазиатская</option><option value="South Asian appearance">Южноазиатская</option><option value="African appearance">Африканская</option><option value="Latina appearance">Латиноамериканская</option><option value="Middle Eastern appearance">Ближневосточная</option><option value="Southeast Asian appearance">Юго-восточноазиатская</option><option value="mixed-heritage appearance">Смешанная внешность</option></select></label>
+<label style="display:block">Возраст<select id="albionAge" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="adult woman aged 21 or older, any adult age">Любой 21+</option><option value="21-25 years old adult">21–25</option><option value="26-30 years old adult">26–30</option><option value="31-35 years old adult">31–35</option><option value="36-40 years old adult">36–40</option><option value="41-45 years old adult">41–45</option><option value="46-50 years old adult">46–50</option><option value="51+ years old adult">51+</option></select></label>
+<label style="display:block">Поза / близость<select id="albionSexPose" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="any consensual adult sex position">Любая / случайная</option><option value="missionary sex position, consenting adults">Миссионерская</option><option value="doggy style sex position, consenting adults">Догги-стайл</option><option value="cowgirl sex position, consenting adults">Наездница</option><option value="reverse cowgirl sex position, consenting adults">Обратная наездница</option><option value="spooning sex position, consenting adults">Ложки</option><option value="standing sex position, consenting adults">Стоя</option><option value="side-by-side sex position, consenting adults">На боку</option><option value="oral sex position, consenting adults">Оральная</option><option value="sixty nine position, consenting adults">69</option></select></label>
+<label style="display:block">Размер груди<select id="albionBreastSize" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="any natural breast size">Любой размер</option><option value="small natural breasts">Небольшая</option><option value="medium natural breasts">Средняя</option><option value="large breasts">Большая</option><option value="very large breasts">Очень большая</option></select></label></div>
 <div style="margin:14px 0 8px;font-weight:700">Каталог моделей · сортировка по популярности</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
 <label style="display:block">Поиск по имени<input id="albionModelSearch" type="search" placeholder="Имя модели" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff;box-sizing:border-box"></label>
@@ -781,12 +781,8 @@ class MainActivity : Activity() {
             let mediaMode='image',imageRequest=0,imageTimeout=null,adultAllowed=false;
 
             const imageThemes=[
-              {name:'Лайт',query:'nature landscape wildlife photography'},
-              {name:'Мрачное',query:'gothic dark fashion photography'},
-              {name:'Хоррор',query:'horror creature makeup photography'},
-              {name:'Экстрим',query:'dark surreal horror art photography'},
-              {name:'18+ мягко',query:''},
-              {name:'18+ смело',query:''},
+              {name:'Обычный поиск',query:'random landscape wildlife photography'},
+              {name:'18+',query:''},
               {name:'Tor / Deep Web',query:''}
             ];
             const randomFrom=a=>a[Math.floor(Math.random()*a.length)];
@@ -858,20 +854,20 @@ class MainActivity : Activity() {
               if(ageCheck.checked&&!adultAllowed){adultModal.style.display='flex';}
               else if(!ageCheck.checked){
                 adultAllowed=false;adultControls.style.display='none';torControls.style.display='none';
-                imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;
+                imageLevel.value='0';imageLevelText.textContent=imageThemes[0].name;
               }
             };
-            imagePage.querySelector('#albionAdultCancel').onclick=()=>{adultModal.style.display='none';ageCheck.checked=false;adultAllowed=false;adultControls.style.display='none';torControls.style.display='none';};
-            imagePage.querySelector('#albionAdultConfirm').onclick=()=>{adultModal.style.display='none';adultAllowed=true;adultControls.style.display='block';torControls.style.display='none';imageLevel.value='4';imageLevelText.textContent='18+ мягко';};
+            imagePage.querySelector('#albionAdultCancel').onclick=()=>{adultModal.style.display='none';ageCheck.checked=false;adultAllowed=false;adultControls.style.display='none';torControls.style.display='none';imageLevel.value='0';imageLevelText.textContent=imageThemes[0].name;};
+            imagePage.querySelector('#albionAdultConfirm').onclick=()=>{adultModal.style.display='none';adultAllowed=true;adultControls.style.display='block';torControls.style.display='none';imageLevel.value='1';imageLevelText.textContent='18+';};
             imageLevel.oninput=()=>{
               const n=Number(imageLevel.value);
-              if(n>=4&&!adultAllowed){
+              if(n>=1&&!adultAllowed){
                 imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;
                 imageStatus.textContent='Для уровней 18+ и Tor подтверди возраст.';adultModal.style.display='flex';ageCheck.checked=true;return;
               }
               imageLevelText.textContent=imageThemes[n].name;
-              adultControls.style.display=(n>=4&&n<=5&&adultAllowed)?'block':'none';
-              torControls.style.display=(n===6&&adultAllowed)?'block':'none';
+              adultControls.style.display=(n===1&&adultAllowed)?'block':'none';
+              torControls.style.display=(n===2&&adultAllowed)?'block':'none';
             };
 
             const adultSearchDictionary=[
@@ -943,16 +939,16 @@ class MainActivity : Activity() {
             };
             imageButton.onclick=()=>{
               const request=++imageRequest,n=Number(imageLevel.value);
-              if(n>=4&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
-              if(n===6){imageStatus.textContent='Для Tor введи публичный .onion-адрес в отдельном поле и нажми кнопку Tor.';torControls.style.display='block';adultControls.style.display='none';return;}
-              const query=n>=4?makeAdultSearchQuery():(imageThemes[n]||imageThemes[0]).query;
-              const searchMode=n>=4?mediaMode:'image';
-              const searchQuery=n>=4?('ALBION_ADULT|'+adultSource.value+'|'+query):query;
+              if(n>=1&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
+              if(n===2){imageStatus.textContent='Для Tor введи публичный .onion-адрес в отдельном поле и нажми кнопку Tor.';torControls.style.display='block';adultControls.style.display='none';return;}
+              const query=n===1?makeAdultSearchQuery():(imageThemes[n]||imageThemes[0]).query;
+              const searchMode=n===1?mediaMode:'image';
+              const searchQuery=n===1?('ALBION_ADULT|'+adultSource.value+'|'+query):query;
               imageEl.style.display='none';videoEl.style.display='none';videoEl.src='about:blank';
               clipEl.pause();clipEl.removeAttribute('src');clipEl.load();clipEl.style.display='none';
               openSourceButton.style.display='none';lastExternalUrl='';imageEl.removeAttribute('src');
               generatedQuery.textContent=query;
-              imageStatus.textContent='Ищу на '+(n>=4?adultSource.options[adultSource.selectedIndex].text:'Bing Images')+'…';
+              imageStatus.textContent='Ищу на '+(n===1?adultSource.options[adultSource.selectedIndex].text:'Bing Images')+'…';
               if(imageTimeout)clearTimeout(imageTimeout);
               imageTimeout=setTimeout(()=>{if(request===imageRequest)imageStatus.textContent='Источник не ответил за 30 секунд. Попробуй ещё раз или выбери другой сайт.';},30000);
               if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage(searchQuery,searchMode,request);
