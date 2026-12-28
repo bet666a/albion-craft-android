@@ -1343,7 +1343,7 @@ class MainActivity : Activity() {
                                       $('adultPrompt').textContent=prompt+' · site: '+domain;
                                       $('adultStatus').textContent='Открываю поиск на '+domain+'…';
                                       const query='site:'+domain+' '+prompt;
-                                      const requestId=Date.now();
+                                      const requestId=(window.__adultReq=(window.__adultReq||0)+1);
                                       const result=$('adultFallbackResult');
                                       result.style.display='none'; result.removeAttribute('src');
                                       window.__albionGoogleImageResult=function(url,returnedId){
