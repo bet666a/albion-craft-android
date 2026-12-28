@@ -33,7 +33,7 @@ class MainActivity : Activity() {
     private var activeAdultSearch = false
     private var activeGifQuery = ""
     private var gifSearchSourceIndex = 0
-    private val adultGifSources = listOf("pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com")
+    private val adultGifSources = listOf("redgifs.com", "xgroovy.com", "hardgif.com", "porngifs.com", "wetgif.com")
     private var adultGifSourceIndex = 0
     private var activeAdultRawQuery = ""
     private var activeAdultRequestId = 0
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
 
     private fun buildAdultSearchUrl(sourceIndex: Int): String {
         val domain = adultGifSources[sourceIndex.coerceIn(0, adultGifSources.lastIndex)]
-        val query = "site:$domain $activeAdultRawQuery" + if (activeMediaType == "gif") " animated GIF" else ""
+        val query = "site:$domain $activeAdultRawQuery" + if (activeMediaType == "gif") " (GIF OR animated OR loop)" else ""
         val encoded = java.net.URLEncoder.encode(query, "UTF-8")
         val animated = if (activeMediaType == "gif") "&qft=%2Bfilterui%3Aphoto-animatedgif" else ""
         return "https://www.bing.com/images/search?q=$encoded&adlt=off$animated"
@@ -261,8 +261,8 @@ class MainActivity : Activity() {
               });
               const originals = Array.from(new Set(originalMedia));
               const filtered = type === 'gif'
-                // Accept direct GIF files only; ordinary still-image thumbnails are rejected.
-                ? unique.filter(u => /\\.gif(?:[?#]|$)/i.test(u))
+                // Prefer real GIF files and accept looping MP4/WebM from GIF-first platforms; reject still photos.
+                ? unique.filter(u => /\.(?:gif|mp4|webm)(?:[?#]|$)/i.test(u))
                 : type === 'video'
                   ? unique.filter(u => /\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
                   : (originals.length ? originals : unique.filter(u => !/\.(?:js|css|json|xml|html?)(?:[?#]|$)/i.test(u)));
@@ -1481,8 +1481,8 @@ class MainActivity : Activity() {
                                         }
                                         const url=mediaCandidates[mediaIndex++];
                                         clearMedia();
-                                        const isVideo=/\\.(?:mp4|webm)(?:[?#]|$)/i.test(url);
-                                        const isGif=/\\.gif(?:[?#]|$)/i.test(url);
+                                        const isVideo=/\.(?:mp4|webm)(?:[?#]|$)/i.test(url);
+                                        const isGif=/\.gif(?:[?#]|$)/i.test(url);
                                         $('adultStatus').textContent='Проверяю файл '+mediaIndex+' из '+mediaCandidates.length+'…';
                                         if(isVideo){video.onloadeddata=()=>{$('adultStatus').textContent='Анимация загружена';video.play().catch(()=>{});};video.onerror=tryNextMedia;video.src=url;video.style.display='block';}
                                         else {result.onload=()=>{$('adultStatus').textContent=(isGif?'GIF загружен':'Фото загружено');};result.onerror=tryNextMedia;result.src=url;result.style.display='block';}
