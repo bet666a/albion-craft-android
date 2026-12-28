@@ -32,13 +32,17 @@ class MainActivity : Activity() {
     private fun startGoogleImageSearch(query: String, mediaType: String, requestId: Int) {
         runOnUiThread {
             activeGoogleSearchRequest = requestId
-            activeMediaType = mediaType
+            val nudeVistaSearch = query.startsWith("NUDEVISTA:")
+            activeMediaType = if (nudeVistaSearch) "image" else mediaType
             googleSearchAttempt = 0
             try {
                 googleSearchWebView.stopLoading()
-                val q = if (query.isBlank()) "random photography" else query.take(600)
+                val rawQuery = if (nudeVistaSearch) query.removePrefix("NUDEVISTA:") else query
+                val q = if (rawQuery.isBlank()) "random" else rawQuery.take(120)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
-                val url = when (mediaType) {
+                val url = if (nudeVistaSearch) {
+                    "https://www.nudevista.com/?q=" + encoded + "&s=" + if (mediaType == "image") "p" else "t"
+                } else when (mediaType) {
                     "gif" -> {
                         activeGifQuery = q
                         gifSearchSourceIndex = 0
@@ -732,16 +736,21 @@ class MainActivity : Activity() {
               adultControls.style.display=(n>=4&&adultAllowed)?'block':'none';
             };
 
+            const adultSearchDictionary=[
+              'woman','couple','blonde','brunette','redhead','mature','young adult',
+              'romance','kiss','bedroom','hotel','shower',' lingerie','curvy',
+              'petite','athletic','natural','glamour','amateur','outdoor','tattoo',
+              'heels','dress','stockings','model','solo','passion','massage'
+            ];
             const makeAdultSearchQuery=()=>{
-              const race=randomFrom(raceDictionary);
-              const age=randomFrom(ageDictionary);
-              const pose=randomFrom(poseDictionary);
-              const environment=randomFrom(environmentDictionary);
-              const body=randomFrom(bodyDictionary);
-              const hair=randomFrom(hairDictionary);
-              const breastShape=randomFrom(breastShapeDictionary);
-              const breastSize=randomFrom(breastSizeDictionary);
-              return [race,age,pose,environment,body,hair,breastShape,breastSize,'adult glamour photography'].join(', ');
+              const pool=[...adultSearchDictionary];
+              const count=2+Math.floor(Math.random()*2);
+              const words=[];
+              while(words.length<count&&pool.length){
+                const index=Math.floor(Math.random()*pool.length);
+                words.push(pool.splice(index,1)[0].trim());
+              }
+              return words.join(' ');
             };
             window.__albionGoogleImageResult=(url,requestId)=>{
               if(requestId!==imageRequest)return;
@@ -775,11 +784,12 @@ class MainActivity : Activity() {
               if(n>=4&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
               const query=n>=4?makeAdultSearchQuery():(imageThemes[n]||imageThemes[0]).query;
               const searchMode=n>=4?mediaMode:'image';
+              const searchQuery=n>=4?('NUDEVISTA:'+query):query;
               imageEl.style.display='none';videoEl.style.display='none';videoEl.src='about:blank';clipEl.pause();clipEl.removeAttribute('src');clipEl.load();clipEl.style.display='none';imageEl.removeAttribute('src');
               generatedQuery.textContent=query; imageStatus.textContent='Ищу один случайный результат по сформированному запросу…';
               if(imageTimeout)clearTimeout(imageTimeout);
               imageTimeout=setTimeout(()=>{if(request===imageRequest)imageStatus.textContent='Источник не ответил за 40 секунд. Попробуй ещё раз.';},40000);
-              if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage(query,searchMode,request);
+              if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage(searchQuery,searchMode,request);
               else imageStatus.textContent='Поиск недоступен в этой сборке.';
             };
             setMediaMode('image');
