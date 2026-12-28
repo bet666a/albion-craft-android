@@ -673,7 +673,6 @@ class MainActivity : Activity() {
               ['solo composition','duo composition','small group composition','editorial ensemble','balanced group arrangement','paired portrait arrangement','studio group portrait','fashion campaign composition','all participants clearly adults','consenting adult models'],
               ['professional studio photography','glamour editorial photography','fashion magazine photoshoot','cinematic portrait session','fine-art group portrait','boudoir editorial photography','luxury campaign photography','natural-light photoshoot','tasteful adult glamour session','high-end photography']
             );
-            let mediaMode='image',imageRequest=0,imageTimeout=null,adultAllowed=false;
             const setMediaMode=mode=>{
               mediaMode=mode;
               imagePage.querySelectorAll('.albionMediaMode').forEach(b=>{b.style.background=b.dataset.mode===mode?'#d9ad55':'#27364d';b.style.color=b.dataset.mode===mode?'#172033':'#fff';});
