@@ -112,7 +112,7 @@ class MainActivity : Activity() {
                   return JSON.parse(raw);
                 } catch(e) { return null; }
               };
-              const isNudeVista = /(^|\\.)nudevista\\.com$/i.test(location.hostname);
+              const isNudeVista = /(^|\.)nudevista\.com$/i.test(location.hostname);
               if (isNudeVista) {
                 // Read real media URLs from NudeVista lazy-loaded result cards.
                 document.querySelectorAll('img, video, source, a[href], meta[property="og:image"], meta[property="og:video"]').forEach(el => {
@@ -123,7 +123,7 @@ class MainActivity : Activity() {
                     el.getAttribute('content'), el.getAttribute('poster')
                   ].forEach(add);
                   const srcset = el.getAttribute('srcset') || el.getAttribute('data-srcset') || '';
-                  srcset.split(',').forEach(part => add(part.trim().split(/\\s+/)[0]));
+                  srcset.split(',').forEach(part => add(part.trim().split(/\s+/)[0]));
                 });
               }
               if (type === 'video') {
