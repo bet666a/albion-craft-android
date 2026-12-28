@@ -153,7 +153,8 @@ class MainActivity : Activity() {
           function selectedRecipe() {
             const base = current();
             const level = Number(enchantment.value || 0);
-            const canonicalId = canonicalItemId(base.id);\n            const recipe = enchantData[canonicalId] && enchantData[canonicalId][String(level)];
+            const canonicalId = canonicalItemId(base.id);
+            const recipe = enchantData[canonicalId] && enchantData[canonicalId][String(level)];
             if (!recipe) return base;
             const ingredients = recipe.ingredients.map(material => {
               const original = base.ingredients.find(i => i.id === material.id);
@@ -182,16 +183,16 @@ class MainActivity : Activity() {
               if (img.dataset.albionPrepared) return;
               img.dataset.albionPrepared = '1';
               img.loading = 'lazy';
-              img.referrerPolicy = 'no-referrer';
+              img.referrerPolicy = 'strict-origin-when-cross-origin';
               img.onerror = function () {
                 this.onerror = null;
                 const row = this.closest('.ingredient');
                 const itemId = row && row.querySelector('small')
                   ? row.querySelector('small').textContent.split(' ')[0] : '';
                 if (itemId && !this.src.includes('/' + itemId + '.png')) {
-                  this.src = 'https://render.albiononline.com/v1/item/' + itemId + '.png?size=64';
+                  this.src = 'https://render.albiononline.com/v1/item/' + encodeURIComponent(itemId) + '.png?quality=1&size=64';
                 } else {
-                  this.style.visibility = 'hidden';
+                  this.style.display = 'none';
                 }
               };
             });
@@ -207,7 +208,7 @@ class MainActivity : Activity() {
             if (!r) return;
             const n = Math.max(1, Math.floor(+byId('cycles').value || 1));
             const level = Number(enchantment.value || 0);
-            byId('productImg').src = 'https://render.albiononline.com/v1/item/' + r.id + '.png?size=128';
+            byId('productImg').src = 'https://render.albiononline.com/v1/item/' + encodeURIComponent(r.id) + '.png?quality=1&size=128';
             byId('productName').textContent = (isRussian() ? r.ru : r.en) + (level ? ' .' + level : '');
             byId('productMeta').textContent = r.id + ' · T' + (r.tier || '?') + (level ? '.' + level : '.0');
             byId('productYield').textContent = (isRussian() ? 'Выход за цикл' : 'Output per cycle') + ': '
