@@ -1304,44 +1304,49 @@ class MainActivity : Activity() {
                                 let attempts = 0;
                                 function ensureImagePage() {
                                     let imagePage = document.getElementById('albionRandomImagePage');
-                                    if (imagePage) return imagePage;
-                                    // Emergency standalone image screen: it does not depend on the
-                                    // calculator/killboard enhancement script having initialized.
-                                    imagePage = document.createElement('section');
-                                    imagePage.id = 'albionRandomImagePage';
-                                    imagePage.style.cssText = 'display:none;box-sizing:border-box;max-width:900px;margin:18px auto;padding:18px;color:#eef3ff;background:#101b2d;min-height:75vh;border-radius:18px';
-                                    imagePage.innerHTML =
-                                        '<h2 style="margin:0 0 8px">Картинка</h2>' +
-                                        '<p style="color:#aab8cc">Поиск изображений и GIF</p>' +
-                                        '<input id="albionFallbackQuery" type="search" placeholder="Что найти?" style="box-sizing:border-box;width:100%;padding:14px;border-radius:10px;background:#17243a;color:white;border:1px solid #52617a">' +
-                                        '<div style="display:flex;gap:8px;margin:10px 0"><button id="albionFallbackPhoto" style="flex:1;padding:13px">Фото</button><button id="albionFallbackGif" style="flex:1;padding:13px">GIF</button><button id="albionFallbackFind" style="flex:1;padding:13px;background:#d9ad55;color:#172033">Найти</button></div>' +
-                                        '<div id="albionFallbackStatus" style="margin:12px 0;color:#aab8cc">Введи запрос и нажми «Найти».</div>' +
-                                        '<div style="min-height:240px;display:flex;align-items:center;justify-content:center;background:#080e18;border-radius:14px;overflow:hidden"><img id="albionFallbackResult" style="display:none;max-width:100%;max-height:70vh;object-fit:contain"></div>';
-                                    document.body.appendChild(imagePage);
-                                    let mode = 'image', requestId = 0;
-                                    const input = imagePage.querySelector('#albionFallbackQuery');
-                                    const status = imagePage.querySelector('#albionFallbackStatus');
-                                    const result = imagePage.querySelector('#albionFallbackResult');
-                                    imagePage.querySelector('#albionFallbackPhoto').onclick = function(){ mode='image'; status.textContent='Режим: фото'; };
-                                    imagePage.querySelector('#albionFallbackGif').onclick = function(){ mode='gif'; status.textContent='Режим: GIF'; };
-                                    function search() {
-                                        const q = input.value.trim() || 'random photography';
-                                        const id = ++requestId;
-                                        result.style.display='none'; result.removeAttribute('src');
-                                        status.textContent='Ищу: '+q;
-                                        if (window.AlbionBridge && window.AlbionBridge.searchGoogleImage) {
-                                            window.__albionGoogleImageResult = function(url, returnedId) {
-                                                if (returnedId !== id) return;
-                                                if (!url) { status.textContent='Ничего не найдено. Измени запрос и попробуй снова.'; return; }
-                                                result.onload=function(){status.textContent='Изображение найдено';};
-                                                result.onerror=function(){status.textContent='Источник не разрешил загрузить изображение. Попробуй другой запрос.';};
-                                                result.src=url; result.style.display='block';
-                                            };
-                                            window.AlbionBridge.searchGoogleImage(q, mode, id);
-                                        } else status.textContent='Поиск недоступен: нет подключения к Android.';
+                                    if (!imagePage) {
+                                        imagePage = document.createElement('section');
+                                        imagePage.id = 'albionRandomImagePage';
+                                        document.body.appendChild(imagePage);
                                     }
-                                    imagePage.querySelector('#albionFallbackFind').onclick = search;
-                                    input.addEventListener('keydown', function(e){if(e.key==='Enter')search();});
+                                    imagePage.style.cssText = 'display:none;box-sizing:border-box;max-width:900px;margin:18px auto;padding:18px;color:#eef3ff;background:#101b2d;min-height:75vh;border-radius:18px';
+                                    if (imagePage.querySelector('#adultSearchNow')) return imagePage;
+                                    imagePage.innerHTML = `
+                                      <h2 style="margin:0 0 8px">Случайный поиск · 18+</h2>
+                                      <p style="color:#aab8cc">Каждое нажатие выбирает случайный сайт из списка и генерирует новые параметры.</p>
+                                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0">
+                                        <label>Внешность<select id="adultRace" style="display:block;width:100%;padding:10px"><option>Любая</option><option>Европейская</option><option>Африканская</option><option>Восточноазиатская</option><option>Южноазиатская</option><option>Латиноамериканская</option><option>Ближневосточная</option><option>Смешанная</option></select></label>
+                                        <label>Возраст<select id="adultAge" style="display:block;width:100%;padding:10px"><option value="random">Случайный 18–60</option><option>18–25</option><option>26–35</option><option>36–45</option><option>46–60</option></select></label>
+                                        <label>Поза<select id="adultPose" style="display:block;width:100%;padding:10px"><option>Любая случайная</option><option>Миссионерская</option><option>Наездница</option><option>Обратная наездница</option><option>Догги-стайл</option><option>Ложки</option><option>Стоя</option><option>На боку</option><option>69</option></select></label>
+                                        <label>Размер груди<select id="adultBreast" style="display:block;width:100%;padding:10px"><option>Любой</option><option>Небольшая</option><option>Средняя</option><option>Большая</option><option>Очень большая</option></select></label>
+                                      </div>
+                                      <div style="display:flex;gap:8px;margin:10px 0"><button id="adultPhoto" style="flex:1;padding:12px">Фото</button><button id="adultGif" style="flex:1;padding:12px">GIF</button></div>
+                                      <button id="adultSearchNow" style="width:100%;padding:16px;background:#d9ad55;color:#172033;font-weight:bold;font-size:18px">дрочить!</button>
+                                      <div id="adultStatus" style="margin:12px 0;color:#aab8cc">Сначала подтверди возраст 18+.</div>
+                                      <div id="adultPrompt" style="padding:12px;background:#17243a;border-radius:10px;overflow-wrap:anywhere">Здесь появится случайный запрос.</div>
+                                      <div id="adultGate" style="position:fixed;inset:0;z-index:100000;background:#000e;display:flex;align-items:center;justify-content:center;padding:20px"><div style="max-width:400px;background:#17243a;border:1px solid #52617a;border-radius:18px;padding:22px"><h2>Только 18+</h2><p>Подтверди, что тебе исполнилось 18 лет.</p><button id="adultConfirm" style="width:100%;padding:14px;background:#d9ad55;color:#172033">Мне есть 18 лет</button></div></div>
+                                    `;
+                                    const sites = ['pornhub.com','xvideos.com','xnxx.com','xhamster.com','redtube.com','youporn.com','tube8.com','spankbang.com','motherless.com','eporner.com','tnaflix.com','porn.com','porntrex.com','thumbzilla.com','hclips.com','sex.com','xgroovy.com','vporn.com','porndig.com','pornone.com','beeg.com','drtuber.com','nuvid.com','keezmovies.com','fapello.com','faphouse.com','fapnation.com','adultempire.com','bangbros.com','brazzers.com','realitykings.com','naughtyamerica.com','teamskeet.com','digitalplayground.com','wicked.com','evilangel.com','fakehub.com','julesjordan.com','mofos.com','nubiles.net','vixen.com','tushy.com','blacked.com','deeper.com','slayed.com','girlsway.com','lesbea.com','pornhd.com','pornmd.com','pornhd3x.com','fux.com','xvideos.red','pornrabbit.com','pornhits.com','sexvid.xxx','pornheed.com','nudevista.com','xvideos2.com','pornflip.com'];
+                                    let allowed = false, mode = 'image';
+                                    const $ = id => imagePage.querySelector('#'+id);
+                                    $('adultConfirm').onclick = () => { allowed=true; $('adultGate').style.display='none'; $('adultStatus').textContent='Возраст подтверждён. Нажми «дрочить!»'; };
+                                    $('adultPhoto').onclick = () => { mode='image'; $('adultStatus').textContent='Выбран режим: фото'; };
+                                    $('adultGif').onclick = () => { mode='gif'; $('adultStatus').textContent='Выбран режим: GIF'; };
+                                    $('adultSearchNow').onclick = () => {
+                                      if (!allowed) { $('adultGate').style.display='flex'; return; }
+                                      const choose = a => a[Math.floor(Math.random()*a.length)];
+                                      const ageBand = $('adultAge').value;
+                                      let age = 18 + Math.floor(Math.random()*43);
+                                      if (ageBand !== 'random') { const p=ageBand.split('–').map(Number); age=p[0]+Math.floor(Math.random()*(p[1]-p[0]+1)); }
+                                      const pick = (id, fallback) => { const v=$(id).value; return (!v || v.startsWith('Люб') || v==='Любая случайная') ? fallback : v; };
+                                      const prompt = 'adult woman, '+pick('adultRace',choose(['European','African','East Asian','South Asian','Latina','Middle Eastern','mixed ethnicity']))+', '+age+' years old, '+pick('adultPose',choose(['missionary','cowgirl','reverse cowgirl','doggy style','spooning','standing','side-by-side']))+', '+choose(['modern bedroom','luxury hotel suite','sunlit apartment','private villa','studio apartment'])+', '+choose(['slim','athletic','curvy','petite','average build'])+' body type, '+choose(['long brunette hair','blonde waves','black straight hair','red curls','short bob'])+', '+choose(['natural round','teardrop','soft natural'])+' breast shape, '+pick('adultBreast',choose(['small','medium','large','very large']))+' breasts';
+                                      const domain=choose(sites);
+                                      $('adultPrompt').textContent=prompt+' · site: '+domain;
+                                      $('adultStatus').textContent='Открываю поиск на '+domain+'…';
+                                      const query='site:'+domain+' '+prompt;
+                                      if(window.AlbionBridge && window.AlbionBridge.searchGoogleImage) window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domain+'|'+query,mode,Date.now());
+                                      else { $('adultStatus').textContent='Поиск недоступен: Android-мост не подключён.'; }
+                                    };
                                     return imagePage;
                                 }
                                 function showRequestedPage() {
