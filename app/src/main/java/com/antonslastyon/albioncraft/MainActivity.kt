@@ -548,62 +548,48 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><label style="display:block;margin:12px 0 6px">Источник изображений</label><select id="albionImageSource" style="width:100%;padding:12px;border-radius:12px;background:#17243a;color:#eef3ff;border:1px solid #607089"><option value="google">Google Картинки — прямо в приложении</option><option value="commons">Wikimedia Commons — случайные тематические фото</option><option value="flickr">LoremFlickr — случайные тематические фото</option></select><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери источник и нажми «Обновить».</div><img id="albionRandomImage" alt="Случайное изображение" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">Изображения загружаются и отображаются прямо здесь, внутри приложения. Google Картинки открываются во встроенном окне Albion Craft, не во внешнем браузере. Доступны художественные взрослые темы без откровенной порнографии и реальных сцен насилия. Onion-источники не подключены.</div></section>';
+            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Новая фотография</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Тема: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ арт</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Нажми «Новая фотография» — здесь появится одно изображение.</div><img id="albionRandomImage" alt="Случайная фотография по выбранной теме" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">Каждое нажатие загружает одну новую фотографию прямо в эту область приложения. Максимальный уровень — художественный хоррор и гротеск, без реальных сцен жестокости и откровенной порнографии.</div></section>';
             document.body.appendChild(imagePage);
             const imageButton=imagePage.querySelector('#albionRandomRefresh');
             const imageEl=imagePage.querySelector('#albionRandomImage');
             const imageStatus=imagePage.querySelector('#albionRandomStatus');
             const imageLevel=imagePage.querySelector('#albionImageLevel');
             const imageLevelText=imagePage.querySelector('#albionImageLevelText');
-            const imageSource=imagePage.querySelector('#albionImageSource');
             const ageCheck=imagePage.querySelector('#albionAgeCheck');
             const imageThemes=[
-              {name:'Лайт',query:'nature landscape wildlife',flickr:'nature,landscape'},
-              {name:'Мрачное',query:'gothic dark fantasy art',flickr:'gothic,darkart'},
-              {name:'Хоррор',query:'horror monster creature illustration',flickr:'horror,monster'},
-              {name:'Экстрим',query:'dark fantasy nightmare creature art',flickr:'darkfantasy,creature'},
-              {name:'18+ арт',query:'adult gothic fantasy figure art',flickr:'adultart,gothic,figure'}
+              {name:'Лайт',tags:'nature,landscape,wildlife'},
+              {name:'Мрачное',tags:'gothic,dark,abandoned'},
+              {name:'Хоррор',tags:'horror,monster,creepy'},
+              {name:'Экстрим',tags:'darkfantasy,nightmare,creature'},
+              {name:'18+ арт',tags:'darkart,gothic,macabre'}
             ];
             imageLevel.oninput=()=>{
               const n=Number(imageLevel.value);
+              if(n===4&&!ageCheck.checked){imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;imageStatus.textContent='Для последнего уровня подтверди возраст 18+.';return;}
               imageLevelText.textContent=imageThemes[n].name;
-              if(n===4&&!ageCheck.checked){imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;imageStatus.textContent='Для уровня 18+ сначала отметь подтверждение возраста.';}
             };
             let imageRequest=0,imageTimeout=null;
-            imageButton.onclick=async()=>{
+            imageButton.onclick=()=>{
               const request=++imageRequest;
               const n=Number(imageLevel.value);
               if(n===4&&!ageCheck.checked){imageStatus.textContent='Подтверди, что тебе исполнилось 18 лет.';return;}
               const theme=imageThemes[n]||imageThemes[0];
               imageEl.style.display='none';
-              imageStatus.textContent='Ищу изображение: '+theme.name+'…';
-              let done=false;
-              const fail=msg=>{if(request!==imageRequest||done)return;done=true;if(imageTimeout)clearTimeout(imageTimeout);imageStatus.textContent=msg;};
-              imageEl.onload=()=>{if(request!==imageRequest||done)return;done=true;if(imageTimeout)clearTimeout(imageTimeout);imageEl.style.display='block';imageStatus.textContent='Изображение загружено · '+theme.name;};
-              imageEl.onerror=()=>fail('Этот файл не загрузился. Нажми «Обновить» для другого изображения.');
-              imageTimeout=setTimeout(()=>fail('Источник долго не отвечает. Проверь соединение и попробуй другой источник.'),18000);
-              if(imageSource.value==='google'){
-                imageStatus.textContent='Открываю Google Картинки внутри Albion Craft…';
-                if(window.AlbionBridge&&window.AlbionBridge.openGoogleImages)window.AlbionBridge.openGoogleImages(theme.query);
-                else imageStatus.textContent='Не удалось открыть встроенный поиск Google.';
-                return;
-              }
-              if(imageSource.value==='flickr'){
-                imageEl.src='https://loremflickr.com/1200/1600/'+encodeURIComponent(theme.flickr)+'?lock='+Date.now();
-                return;
-              }
-              try{
-                const api='https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent('filetype:bitmap '+theme.query)+'&gsrnamespace=6&gsrlimit=30&prop=imageinfo&iiprop=url&iiurlwidth=1400&format=json&origin=*';
-                const response=await fetch(api,{cache:'no-store'});
-                if(!response.ok)throw new Error('HTTP '+response.status);
-                const data=await response.json();
-                if(request!==imageRequest||done)return;
-                const pages=data&&data.query&&data.query.pages?Object.values(data.query.pages):[];
-                const candidates=pages.filter(p=>p.imageinfo&&p.imageinfo[0]&&(p.imageinfo[0].thumburl||p.imageinfo[0].url));
-                if(!candidates.length)throw new Error('По этой теме нет доступных файлов');
-                const selected=candidates[Math.floor(Math.random()*candidates.length)];
-                imageEl.src=selected.imageinfo[0].thumburl||selected.imageinfo[0].url;
-              }catch(e){fail('Не удалось получить изображение из галереи: '+String(e.message||e)+'. Попробуй источник LoremFlickr.');}
+              imageStatus.textContent='Ищу одну случайную фотографию: '+theme.name+'…';
+              let settled=false;
+              const finish=(message,show)=>{if(request!==imageRequest||settled)return;settled=true;if(imageTimeout)clearTimeout(imageTimeout);if(show)imageEl.style.display='block';imageStatus.textContent=message;};
+              imageEl.onload=()=>finish('Готово: одна новая фотография · '+theme.name,true);
+              imageEl.onerror=()=>{
+                if(request!==imageRequest||settled)return;
+                if(imageEl.dataset.tryFallback!=='1'){
+                  imageEl.dataset.tryFallback='1';
+                  imageEl.src='https://loremflickr.com/1200/1600/'+encodeURIComponent(theme.tags.split(',').slice(0,2).join(','))+'?lock='+Date.now();
+                }else finish('Источник не отдал изображение. Нажми «Новая фотография» ещё раз.',false);
+              };
+              imageEl.dataset.tryFallback='0';
+              if(imageTimeout)clearTimeout(imageTimeout);
+              imageTimeout=setTimeout(()=>finish('Сервер изображений не ответил за 20 секунд. Попробуй ещё раз.',false),20000);
+              imageEl.src='https://loremflickr.com/1200/1600/'+encodeURIComponent(theme.tags)+'?lock='+Date.now()+'-'+Math.floor(Math.random()*1e8);
             };
             const showPage = page => {
               originalChildren.forEach(el => el.style.display = page === 'craft' ? '' : 'none');
