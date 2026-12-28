@@ -41,6 +41,57 @@ class MainActivity : Activity() {
     private lateinit var nativeNavigationBar: View
     private lateinit var searchResultsBackButton: Button
 
+    private fun startRedgifsApiSearch(query: String, requestId: Int) {
+        Thread {
+            try {
+                fun requestJson(url: String, bearer: String? = null): org.json.JSONObject {
+                    val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                    try {
+                        c.requestMethod = "GET"
+                        c.connectTimeout = 15000
+                        c.readTimeout = 20000
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+                        c.setRequestProperty("Accept", "application/json")
+                        c.setRequestProperty("Referer", "https://www.redgifs.com/")
+                        if (bearer != null) c.setRequestProperty("Authorization", "Bearer " + bearer)
+                        val code = c.responseCode
+                        val stream = if (code in 200..299) c.inputStream else c.errorStream
+                        val body = stream.bufferedReader().use { it.readText() }
+                        if (code !in 200..299) throw IllegalStateException("HTTP " + code)
+                        return org.json.JSONObject(body)
+                    } finally { c.disconnect() }
+                }
+                val token = requestJson("https://api.redgifs.com/v2/auth/temporary").optString("token")
+                if (token.isBlank()) throw IllegalStateException("Не получен токен RedGIFs")
+                val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+                val data = requestJson("https://api.redgifs.com/v2/gifs/search?search_text=" + encoded + "&order=trending&count=40&page=1", token)
+                val gifs = data.optJSONArray("gifs") ?: org.json.JSONArray()
+                val urls = org.json.JSONArray()
+                for (i in 0 until gifs.length()) {
+                    val media = gifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
+                    val url = media.optString("hd").ifBlank { media.optString("sd") }
+                    if (url.startsWith("https://")) urls.put(url)
+                }
+                runOnUiThread {
+                    if (requestId == activeGoogleSearchRequest) {
+                        if (urls.length() > 0) sendGoogleImageCandidates(urls.toString(), requestId)
+                        else sendGoogleImageResult("", requestId)
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (requestId == activeGoogleSearchRequest) {
+                        sendGoogleImageResult("", requestId)
+                        if (::webView.isInitialized) {
+                            val msg = org.json.JSONObject.quote("RedGIFs: " + (e.message ?: "ошибка сети"))
+                            webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
+                        }
+                    }
+                }
+            }
+        }.start()
+    }
+
     private fun startHiddenAdultMediaSearch(url: String) {
         runOnUiThread {
             if (!::googleSearchWebView.isInitialized || !::webView.isInitialized) return@runOnUiThread
@@ -99,6 +150,7 @@ class MainActivity : Activity() {
                 val q = if (rawQuery.isBlank()) "adult" else rawQuery.take(900)
                 activeAdultRawQuery = q.replace(Regex("\\s+"), " ").trim()
                 activeAdultRequestId = requestId
+                if (mediaType == "gif") { startRedgifsApiSearch(q, requestId); return@runOnUiThread }
                 val suppliedDomain = sourceDomain.trim().lowercase()
                 adultGifSourceIndex = adultGifSources.indexOf(suppliedDomain).let { if (it >= 0) it else 0 }
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
