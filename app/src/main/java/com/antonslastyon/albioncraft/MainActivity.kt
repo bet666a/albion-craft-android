@@ -540,7 +540,9 @@ class MainActivity : Activity() {
               $('kbStatus').textContent='Ищу персонажа…'; $('kbMatches').innerHTML='';
               try {
                 const list=await getJson(api()+'/search?q='+encodeURIComponent(q));
-                const players=(Array.isArray(list)?list:[]).filter(x=>{const t=String(x.Type||x.type||'').toLowerCase();return (t==='player'||x.PlayerId||x.playerId)&&(x.Id||x.id||x.PlayerId||x.playerId);});
+                // Gameinfo /search returns an object with separate players and guilds arrays (not a flat array).
+                const rawPlayers=Array.isArray(list)?list:(Array.isArray(list.players)?list.players:(Array.isArray(list.Players)?list.Players:[]));
+                const players=rawPlayers.filter(x=>x&&(x.Id||x.id||x.PlayerId||x.playerId));
                 if(!players.length){$('kbStatus').textContent='Персонажи не найдены.';return;}
                 $('kbMatches').innerHTML=players.slice(0,12).map((p,i)=>'<div class="kb-row"><button data-kb-p="'+i+'">'+esc(p.Name||p.name||'Без имени')+'</button><span class="kb-muted">'+esc(p.GuildName||'')+' '+esc(p.AllianceName||'')+'</span></div>').join('');
                 $('kbMatches').querySelectorAll('[data-kb-p]').forEach(b=>b.onclick=()=>selectPlayer(players[+b.dataset.kbP]));
@@ -548,7 +550,7 @@ class MainActivity : Activity() {
               } catch(e){$('kbStatus').textContent='Ошибка поиска: '+e.message;}
             };
             async function selectPlayer(p){
-              player={id:p.Id||p.id,name:p.Name||p.name,server:$('kbServer').value};
+              player={id:p.Id||p.id||p.PlayerId||p.playerId,name:p.Name||p.name,server:$('kbServer').value};
               localStorage.setItem('albionKbPlayer',JSON.stringify(player));
               if(window.AlbionBridge) window.AlbionBridge.setPlayer(String(player.id),String(player.name),String(player.server));
               $('kbChosen').textContent='Персонаж: '+player.name+' · '+player.server;
