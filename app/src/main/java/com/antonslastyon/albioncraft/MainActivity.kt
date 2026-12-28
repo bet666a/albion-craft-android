@@ -842,7 +842,7 @@ class MainActivity : Activity() {
               performerSelect.value=list.some(p=>p.name===previous)?previous:'__random__';
               const selected=list.find(p=>p.name===performerSelect.value);
               performerInfo.textContent=selected
-                ? selected.name+' · '+selected.country+(selected.rank?' · место №'+selected.rank в рейтинге Pornhub за 2025 год':' · популярная модель из каталога')
+                ? selected.name+' · '+selected.country+(selected.rank ? ' · место №'+selected.rank+' в рейтинге Pornhub за 2025 год' : ' · популярная модель из каталога')
                 : 'Случайная модель будет выбрана из текущего списка.';
             };
             renderPerformerOptions();
