@@ -233,10 +233,11 @@ class MainActivity : Activity() {
                 catch(e) { return false; }
               });
               const filtered = type === 'gif'
-                ? unique.filter(u => /\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u))
+                ? unique.filter(u => /\\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u) || /gif|animated|media/i.test(u))
                 : type === 'video'
-                  ? unique.filter(u => /\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
-                  : unique.filter(u => /\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(u) || /\.(?:php|ashx)(?:[?#]|$)/i.test(u));
+                  ? unique.filter(u => /\\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
+                  // Many image CDNs use extensionless or signed URLs. Let the UI image loader validate them.
+                  : unique.filter(u => !/\\.(?:js|css|json|xml|html?)(?:[?#]|$)/i.test(u));
               GoogleImageBridge.onCandidates(JSON.stringify(filtered.slice(0, 40)));
             })();
         """.trimIndent()
