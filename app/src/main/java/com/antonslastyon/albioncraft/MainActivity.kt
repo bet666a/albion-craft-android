@@ -65,76 +65,81 @@ class MainActivity : Activity() {
                 val token = getJson("https://api.redgifs.com/v2/auth/temporary").optString("token")
                 if (token.isBlank()) throw IllegalStateException("Temporary token missing")
 
-                // Actress mode uses the creator feed endpoint; normal mode resolves filters
-                // to RedGIFs tags because its GIF search does not understand long prose prompts.
+                // Structured query: FILTERS|appearance|age|position|breast.
+                // RedGIFs search works with tags, not free-form descriptive prompts.
                 val actressMode = query.startsWith("ACTRESS|")
                 val searchInput = if (actressMode) query.removePrefix("ACTRESS|").trim() else query
                 if (actressMode) {
-                    val username = searchInput.lowercase()
-                        .replace(Regex("[^a-z0-9]+"), "")
-                    if (username.isNotBlank()) {
-                        try {
-                            val creator = getJson("https://api.redgifs.com/v2/users/" + username + "/search?order=recent&count=40&page=1", token)
-                            val creatorGifs = creator.optJSONArray("gifs") ?: org.json.JSONArray()
-                            val creatorUrls = org.json.JSONArray()
-                            val creatorSeen = hashSetOf<String>()
-                            for (i in 0 until creatorGifs.length()) {
-                                val media = creatorGifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
-                                val url = media.optString("hd").ifBlank { media.optString("sd") }
-                                if (url.startsWith("https://") && creatorSeen.add(url)) creatorUrls.put(url)
-                            }
-                            if (creatorUrls.length() > 0) {
-                                runOnUiThread {
-                                    if (requestId == activeGoogleSearchRequest) {
-                                        sendGoogleImageCandidates(creatorUrls.toString(), requestId)
-                                        if (::webView.isInitialized) {
-                                            val msg = org.json.JSONObject.quote("Creator: " + searchInput + " · " + creatorUrls.length() + " GIFs")
-                                            webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
-                                        }
-                                    }
-                                }
-                                return@Thread
-                            }
-                        } catch (_: Exception) { /* Try exact name as a searchable tag below. */ }
+                    val username = searchInput.lowercase().replace(Regex("[^a-z0-9]+"), "")
+                    if (username.isBlank()) throw IllegalStateException("Actress name is empty")
+                    val creator = getJson("https://api.redgifs.com/v2/users/" + username + "/search?order=recent&count=40&page=1", token)
+                    val creatorGifs = creator.optJSONArray("gifs") ?: org.json.JSONArray()
+                    val creatorUrls = org.json.JSONArray()
+                    val creatorSeen = hashSetOf<String>()
+                    for (i in 0 until creatorGifs.length()) {
+                        val media = creatorGifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
+                        val url = media.optString("hd").ifBlank { media.optString("sd") }
+                        if (url.startsWith("https://") && creatorSeen.add(url)) creatorUrls.put(url)
                     }
+                    if (creatorUrls.length() == 0) throw IllegalStateException("No GIFs found for creator: " + searchInput)
+                    runOnUiThread {
+                        if (requestId == activeGoogleSearchRequest) {
+                            sendGoogleImageCandidates(creatorUrls.toString(), requestId)
+                            if (::webView.isInitialized) {
+                                val msg = org.json.JSONObject.quote("Creator " + searchInput + " · " + creatorUrls.length() + " GIFs")
+                                webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
+                            }
+                        }
+                    }
+                    return@Thread
                 }
-                val rawParts = searchInput.split(",").map { it.trim() }.filter { it.isNotBlank() }
+
+                val fields = searchInput.split("|")
+                val isStructured = fields.size >= 5 && fields[0] == "FILTERS"
+                val selectedFilters = if (isStructured) listOf(fields[1], fields[3], fields[4])
+                    .map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("any ", true) && !it.equals("Any", true) }
+                else searchInput.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(3)
+
+                if (selectedFilters.isEmpty()) throw IllegalStateException("Choose at least one searchable filter")
                 val resolvedTags = linkedSetOf<String>()
-                for (part in rawParts) {
-                    if (resolvedTags.size >= 3) break
-                    val clean = part.replace(Regex("(?i)\\b(adult woman|years old|year old|body type|breast shape)\\b"), "")
-                        .replace(Regex("[^A-Za-z0-9' -]"), " ").replace(Regex("\\s+"), " ").trim()
-                    if (clean.length < 2) continue
+                val unsupported = mutableListOf<String>()
+                for (filter in selectedFilters) {
                     val suggestUrl = "https://api.redgifs.com/v2/search/suggest?query=" +
-                        java.net.URLEncoder.encode(clean, "UTF-8")
+                        java.net.URLEncoder.encode(filter, "UTF-8")
                     val suggestions = getJsonArray(suggestUrl, token)
-                    val best = (0 until suggestions.length()).mapNotNull { i ->
+                    val normalized = filter.lowercase().replace(Regex("[^a-z0-9]+"), "")
+                    val matches = (0 until suggestions.length()).mapNotNull { i ->
                         val item = suggestions.optJSONObject(i) ?: return@mapNotNull null
                         val text = item.optString("text").trim()
                         val count = item.optInt("gifs", 0)
-                        if (text.isNotBlank() && count > 0) Pair(text, count) else null
-                    }.maxByOrNull { it.second }?.first
-                    if (!best.isNullOrBlank()) resolvedTags.add(best)
+                        if (text.isBlank() || count <= 0) null else Triple(text, count, text.lowercase().replace(Regex("[^a-z0-9]+"), ""))
+                    }
+                    val chosen = matches.firstOrNull { it.third == normalized }
+                        ?: matches.firstOrNull { it.third.startsWith(normalized) || normalized.startsWith(it.third) }
+                    if (chosen != null) resolvedTags.add(chosen.first) else unsupported.add(filter)
                 }
-                val searchText = if (resolvedTags.isNotEmpty()) resolvedTags.joinToString("+")
-                    else rawParts.take(3).joinToString("+")
-                if (searchText.isBlank()) throw IllegalStateException("No searchable tags were selected")
+                if (resolvedTags.isEmpty()) throw IllegalStateException("RedGIFs has no matching tags for the selected filters: " + unsupported.joinToString(", "))
+                val searchText = resolvedTags.joinToString("+")
                 val encoded = java.net.URLEncoder.encode(searchText, "UTF-8")
-                val result = getJson("https://api.redgifs.com/v2/gifs/search?search_text=" + encoded + "&order=trending&count=40&page=1", token)
+                val result = getJson("https://api.redgifs.com/v2/gifs/search?search_text=" + encoded + "&order=recent&count=40&page=1", token)
                 val gifs = result.optJSONArray("gifs") ?: org.json.JSONArray()
                 val urls = org.json.JSONArray()
                 val seen = hashSetOf<String>()
                 for (i in 0 until gifs.length()) {
-                    val media = gifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
+                    val gif = gifs.optJSONObject(i) ?: continue
+                    val media = gif.optJSONObject("urls") ?: continue
                     val url = media.optString("hd").ifBlank { media.optString("sd") }
                     if (url.startsWith("https://") && seen.add(url)) urls.put(url)
                 }
+                val total = result.optInt("total", urls.length())
+                val applied = resolvedTags.joinToString(", ")
+                val warning = if (unsupported.isEmpty()) "" else " · unsupported: " + unsupported.joinToString(", ")
                 runOnUiThread {
                     if (requestId == activeGoogleSearchRequest) {
                         if (urls.length() > 0) {
                             sendGoogleImageCandidates(urls.toString(), requestId)
                             if (::webView.isInitialized) {
-                                val msg = org.json.JSONObject.quote("Found " + urls.length() + " GIFs · tags: " + searchText)
+                                val msg = org.json.JSONObject.quote("Found " + total + " results · applied tags: " + applied + warning)
                                 webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
                             }
                         } else sendGoogleImageResult("", requestId)
@@ -1594,22 +1599,25 @@ class MainActivity : Activity() {
                                     $('adultSearchNow').onclick = () => {
                                       if (!allowed) { $('adultGate').style.display='flex'; return; }
                                       let prompt;
+                                      let searchPayload;
                                       if (bubaMode) {
                                         const performer = choose(performers);
-                                        const category = Math.random() < 0.55 ? choose(sexPoses) : choose(videoFormats);
-                                        prompt = '"'+performer+'" '+category+', adult performer';
+                                        prompt = performer;
+                                        searchPayload = 'ACTRESS|' + performer;
                                       } else {
+                                        const appearance = $('adultRace').value;
                                         const ageBand = $('adultAge').value;
-                                        let age = 21 + Math.floor(Math.random()*40);
-                                        if (ageBand !== 'random') { const p=ageBand.split('–').map(Number); age=p[0]+Math.floor(Math.random()*(p[1]-p[0]+1)); }
-                                        const selected=(id, fallback)=>{const v=$(id).value;return (!v||v.startsWith('any '))?fallback:v;};
-                                        prompt = 'adult woman, '+selected('adultRace',choose(['European','African','East Asian','South Asian','Latina','Middle Eastern','Mixed ethnicity']))+', '+age+' years old, '+selected('adultPose',choose(['missionary','cowgirl','reverse cowgirl','doggy style','spooning','standing','side-by-side']))+', '+choose(['modern bedroom','luxury hotel suite','sunlit apartment','private villa','studio apartment'])+', '+choose(['slim','athletic','curvy','petite','average build'])+' body type, '+choose(['long brunette hair','blonde waves','black straight hair','red curls','short bob'])+', '+choose(['natural round','teardrop','soft natural'])+' breast shape, '+selected('adultBreast',choose(['small','medium','large','very large']))+' breasts';
+                                        const position = $('adultPose').value;
+                                        const breast = $('adultBreast').value;
+                                        const ageLabel = ageBand === 'random' ? 'Random 21–60' : ageBand;
+                                        prompt = 'Appearance: '+appearance+' · Age: '+ageLabel+' · Position: '+position+' · Breast size: '+breast;
+                                        searchPayload = ['FILTERS',appearance,ageBand,position,breast].join('|');
                                       }
                                       bubaMode = false;
                                       const domain='redgifs.com';
                                       $('adultPrompt').textContent=prompt+' · site: '+domain;
                                       $('adultStatus').textContent='Открываю поиск на '+domain+'…';
-                                      const query=prompt;
+                                      const query=searchPayload;
                                       const requestId=(window.__adultReq=(window.__adultReq||0)+1);
                                       const result=$('adultFallbackResult');
                                       const video=$('adultVideoResult');
