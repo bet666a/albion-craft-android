@@ -521,17 +521,35 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><div id="albionRandomStatus" style="color:#aab8cc;margin-bottom:10px">Нажми «Обновить», чтобы загрузить случайное изображение из интернета.</div><img id="albionRandomImage" alt="Случайное изображение" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"></section>';
+            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="4" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;font-size:12px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span></div><div id="albionRandomStatus" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Обновить».</div><img id="albionRandomImage" alt="Случайное изображение" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"><div style="font-size:11px;color:#8998ad;margin-top:10px">На максимуме — художественный хоррор и мрачные образы, без реальных сцен жестокости.</div></section>';
             document.body.appendChild(imagePage);
             const imageButton=imagePage.querySelector('#albionRandomRefresh');
             const imageEl=imagePage.querySelector('#albionRandomImage');
             const imageStatus=imagePage.querySelector('#albionRandomStatus');
+            const imageLevel=imagePage.querySelector('#albionImageLevel');
+            const imageLevelText=imagePage.querySelector('#albionImageLevelText');
+            const imageThemes=[
+              {name:'Лайт',tags:'nature,animals,landscape'},
+              {name:'Необычное',tags:'surreal,abstract,dream'},
+              {name:'Мрачное',tags:'darkart, gothic, abandoned'},
+              {name:'Хоррор',tags:'horror, creepy, monster'},
+              {name:'Экстрим',tags:'darkfantasy, horror, nightmare, creature'}
+            ];
+            imageLevel.oninput=()=>{imageLevelText.textContent=imageThemes[Number(imageLevel.value)].name;};
+            let imageRequest=0;
             imageButton.onclick=()=>{
-              imageStatus.textContent='Загружаю случайное изображение…';
+              const request=++imageRequest;
+              const theme=imageThemes[Number(imageLevel.value)]||imageThemes[0];
+              imageStatus.textContent='Загружаю: '+theme.name+'…';
               imageEl.style.display='none';
-              imageEl.onload=()=>{imageEl.style.display='block';imageStatus.textContent='Новое случайное изображение загружено.';};
-              imageEl.onerror=()=>{imageStatus.textContent='Не удалось загрузить изображение. Нажми «Обновить» ещё раз.';};
-              imageEl.src='https://random.imagecdn.app/1200/1600?nocache='+Date.now()+'-'+Math.random();
+              imageEl.onload=()=>{if(request!==imageRequest)return;imageEl.style.display='block';imageStatus.textContent='Изображение загружено · '+theme.name;};
+              imageEl.onerror=()=>{
+                if(request!==imageRequest)return;
+                imageStatus.textContent='Источник изображений не ответил. Пробую резервный источник…';
+                imageEl.onerror=()=>{if(request===imageRequest)imageStatus.textContent='Не удалось загрузить изображение. Проверь интернет и нажми «Обновить» ещё раз.';};
+                imageEl.src='https://picsum.photos/seed/albion-'+Date.now()+'/1200/1600';
+              };
+              imageEl.src='https://loremflickr.com/1200/1600/'+encodeURIComponent(theme.tags)+'?lock='+Date.now();
             };
             const showPage = page => {
               originalChildren.forEach(el => el.style.display = page === 'craft' ? '' : 'none');
