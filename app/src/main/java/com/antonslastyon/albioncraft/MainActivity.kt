@@ -514,19 +514,37 @@ class MainActivity : Activity() {
             host.appendChild(root);
             const nav = document.createElement('div');
             nav.id = 'albionTopTabs';
-            nav.style.cssText = 'display:flex;gap:8px;margin:14px 18px;position:sticky;top:4px;z-index:20;background:#0b1220;padding:8px;border-radius:14px';
-            nav.innerHTML = '<button id="albionCraftTab" style="flex:1">Крафт</button><button id="albionPvpTab" style="flex:1">Киллборд</button>';
-            host.insertBefore(nav, root);
-            const originalChildren = Array.from(host.children).filter(el => el !== nav && el !== root);
-            const showPage = pvp => {
-              originalChildren.forEach(el => el.style.display = pvp ? 'none' : '');
-              root.style.display = pvp ? '' : 'none';
-              nav.querySelector('#albionCraftTab').style.opacity = pvp ? '.65' : '1';
-              nav.querySelector('#albionPvpTab').style.opacity = pvp ? '1' : '.65';
+            nav.style.cssText = 'display:flex;gap:7px;position:sticky;top:0;z-index:9999;background:rgba(11,18,32,.94);backdrop-filter:blur(18px);padding:8px 10px;margin:0 0 12px;border-bottom:1px solid rgba(255,255,255,.12)';
+            nav.innerHTML = '<button id="albionCraftTab" style="flex:1">Крафт</button><button id="albionPvpTab" style="flex:1">Киллборд</button><button id="albionImageTab" style="flex:1">Картинка</button>';
+            document.body.insertBefore(nav, document.body.firstChild);
+            const originalChildren = Array.from(host.children).filter(el => el !== root);
+            const imagePage = document.createElement('section');
+            imagePage.id = 'albionRandomImagePage';
+            imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
+            imagePage.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайная картинка</h2><button id="albionRandomRefresh">Обновить</button></div><div id="albionRandomStatus" style="color:#aab8cc;margin-bottom:10px">Нажми «Обновить», чтобы загрузить случайное изображение из интернета.</div><img id="albionRandomImage" alt="Случайное изображение" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain;border-radius:18px;background:#080e18"></section>';
+            document.body.appendChild(imagePage);
+            const imageButton=imagePage.querySelector('#albionRandomRefresh');
+            const imageEl=imagePage.querySelector('#albionRandomImage');
+            const imageStatus=imagePage.querySelector('#albionRandomStatus');
+            imageButton.onclick=()=>{
+              imageStatus.textContent='Загружаю случайное изображение…';
+              imageEl.style.display='none';
+              imageEl.onload=()=>{imageEl.style.display='block';imageStatus.textContent='Новое случайное изображение загружено.';};
+              imageEl.onerror=()=>{imageStatus.textContent='Не удалось загрузить изображение. Нажми «Обновить» ещё раз.';};
+              imageEl.src='https://random.imagecdn.app/1200/1600?nocache='+Date.now()+'-'+Math.random();
             };
-            nav.querySelector('#albionCraftTab').onclick = () => showPage(false);
-            nav.querySelector('#albionPvpTab').onclick = () => showPage(true);
-            showPage(false);
+            const showPage = page => {
+              originalChildren.forEach(el => el.style.display = page === 'craft' ? '' : 'none');
+              root.style.display = page === 'pvp' ? '' : 'none';
+              imagePage.style.display = page === 'image' ? 'block' : 'none';
+              nav.querySelector('#albionCraftTab').style.opacity = page === 'craft' ? '1' : '.65';
+              nav.querySelector('#albionPvpTab').style.opacity = page === 'pvp' ? '1' : '.65';
+              nav.querySelector('#albionImageTab').style.opacity = page === 'image' ? '1' : '.65';
+            };
+            nav.querySelector('#albionCraftTab').onclick = () => showPage('craft');
+            nav.querySelector('#albionPvpTab').onclick = () => showPage('pvp');
+            nav.querySelector('#albionImageTab').onclick = () => showPage('image');
+            showPage('craft');
             const $ = id => root.querySelector('#' + id);
             const gameHosts = {
               europe:'https://gameinfo-ams.albiononline.com/api/gameinfo',
@@ -655,18 +673,6 @@ class MainActivity : Activity() {
                 box.dataset.loaded='1';
               }catch(e){box.innerHTML='<div class="kb-muted">Ошибка подробного отчёта: '+esc(e.message)+'</div>';}
             }
-             const expensiveButton=document.createElement('button');
-             expensiveButton.id='kbExpensive'; expensiveButton.textContent='💎 Дорогие убийства';
-             $('kbReload').after(expensiveButton);
-             const expensivePanel=document.createElement('div'); expensivePanel.id='kbExpensivePanel'; expensivePanel.style.display='none';
-             $('kbEvents').after(expensivePanel);
-             function renderExpensiveReports(){
-               let reports=[]; try{reports=JSON.parse(window.AlbionBridge?window.AlbionBridge.getExpensiveReports():'[]');}catch(_){}
-               if(!Array.isArray(reports))reports=[];
-               expensivePanel.innerHTML=reports.length?reports.map(r=>'<article class="kb-event"><b>💎 '+Number(r.value||0).toLocaleString('en-US')+' серебра</b><div>'+esc(r.victim)+' · '+esc(r.date)+'</div><div class="kb-muted">Убийца: '+esc(r.killer)+' · Слава: '+Number(r.fame||0).toLocaleString('en-US')+'</div><details><summary>Состав потерь</summary>'+((Array.isArray(r.items)?r.items:[]).filter(Boolean)).map(x=>'<div class="kb-item"><img loading="lazy" src="https://render.albiononline.com/v1/item/'+encodeURIComponent(x.id||'')+'?quality='+(x.quality||1)+'&size=64"><span>'+esc(x.id||'')+' ×'+Number(x.count||1)+' · '+Number(x.value||0).toLocaleString('en-US')+'</span></div>').join('')+'</details></article>').join(''):'<div class="kb-muted">Пока нет убийств дороже 10 млн. История обновляется автоматически при фоновом мониторинге.</div>';
-             }
-             window.setInterval(()=>{if(expensivePanel.style.display!=='none')renderExpensiveReports();},15000);
-             expensiveButton.onclick=()=>{const open=expensivePanel.style.display!=='none';expensivePanel.style.display=open?'none':'block';$('kbEvents').style.display=open?'':'none';if(!open)renderExpensiveReports();};
              $('kbKills').onclick=()=>{mode='kills';$('kbKills').classList.add('active');$('kbDeaths').classList.remove('active');loadEvents();};
             $('kbDeaths').onclick=()=>{mode='deaths';$('kbDeaths').classList.add('active');$('kbKills').classList.remove('active');loadEvents();};
             $('kbReload').onclick=loadEvents;
