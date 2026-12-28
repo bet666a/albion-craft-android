@@ -633,9 +633,9 @@ class MainActivity : Activity() {
             host.appendChild(root);
             const nav = document.createElement('div');
             nav.id = 'albionTopTabs';
-            nav.style.cssText = 'display:flex!important;visibility:visible!important;opacity:1!important;gap:7px;position:sticky;top:0;z-index:99999;background:rgba(11,18,32,.96);backdrop-filter:blur(18px);padding:8px 10px;margin:8px 0 12px;border:1px solid rgba(255,255,255,.18);border-radius:16px;width:100%;box-sizing:border-box;';
+            nav.style.cssText = 'display:flex!important;visibility:visible!important;opacity:1!important;gap:7px;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));top:auto;z-index:99999;background:rgba(11,18,32,.97);backdrop-filter:blur(18px);padding:9px 10px;border:1px solid rgba(255,255,255,.22);border-radius:16px;width:auto;box-sizing:border-box;box-shadow:0 8px 28px rgba(0,0,0,.42);';
             nav.innerHTML = '<button id="albionCraftTab" style="flex:1">Крафт</button><button id="albionPvpTab" style="flex:1">Киллборд</button><button id="albionImageTab" style="flex:1">Картинка</button>';
-            document.body.insertBefore(nav, document.body.firstChild);
+            document.body.insertBefore(nav, document.body.firstChild); document.body.style.paddingBottom='calc(84px + env(safe-area-inset-bottom))';
             const originalChildren = Array.from(host.children).filter(el => el !== root && el !== nav);
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
@@ -661,6 +661,7 @@ class MainActivity : Activity() {
             const poseSelect=imagePage.querySelector('#albionSexPose');
             const breastSelect=imagePage.querySelector('#albionBreastSize');
             let mediaMode='image',imageRequest=0,imageTimeout=null,adultAllowed=false;
+
             const imageThemes=[
               {name:'Лайт',query:'nature landscape wildlife photography'},
               {name:'Мрачное',query:'gothic dark fashion photography'},
@@ -671,37 +672,15 @@ class MainActivity : Activity() {
             ];
             const randomFrom=a=>a[Math.floor(Math.random()*a.length)];
             const makeDictionary=(a,b,c)=>{const out=[];for(const x of a)for(const y of b)for(const z of c){out.push(x+' '+y+' '+z);if(out.length===1000)return out;}return out;};
-            // Each category is a real 1,000-entry dictionary (10 x 10 x 10 unique combinations).
-            const appearanceDictionary=makeDictionary(
-              ['adult woman model','adult man model','adult androgynous model','adult plus-size model','adult athletic model','adult petite model','adult mature model','adult curvy model','adult muscular model','adult alternative model'],
-              ['European appearance','East Asian appearance','South Asian appearance','African appearance','Latina appearance','Middle Eastern appearance','Mediterranean appearance','Southeast Asian appearance','mixed-heritage appearance','freckled natural appearance'],
-              ['editorial casting','fashion portfolio','glamour portrait','cinematic portrait','beauty campaign','fine-art portrait','professional studio shoot','magazine editorial','natural-light portrait','high-fashion campaign']
-            );
-            const stylingDictionary=makeDictionary(
-              ['long dark hair','short blonde hair','curly auburn hair','black bob haircut','long wavy brown hair','silver hair','braided hair','natural curls','red hair','dark pixie haircut'],
-              ['natural makeup','dramatic makeup','smoky eye makeup','freckles','tattoo-inspired styling','minimal makeup','glam makeup','wet-look hairstyle','vintage makeup','editorial makeup'],
-              ['evening dress','silk robe','fashion lingerie','tailored suit','open-back gown','lace fashion styling','tasteful boudoir styling','glamour fashion styling','classic pin-up styling','artistic draped fabric']
-            );
-            const environmentDictionary=makeDictionary(
-              ['luxury hotel suite','modern loft apartment','professional photo studio','sunlit bedroom','dark velvet boudoir set','minimalist white room','rooftop at sunset','cinematic backstage set','warm candlelit interior','seaside villa'],
-              ['soft window light','warm ambient lighting','dramatic low-key lighting','golden-hour sunlight','neon accent lighting','softbox studio lighting','moody blue lighting','natural morning light','candlelit atmosphere','cinematic rim lighting'],
-              ['editorial photography set','luxury interior background','clean seamless backdrop','cinematic scene','fashion campaign setting','tasteful private portrait set','high-end magazine location','fine-art photography setting','romantic atmosphere','professional photoshoot environment']
-            );
-            const poseDictionary=makeDictionary(
-              ['standing full-length pose','seated portrait pose','over-the-shoulder pose','reclining on a sofa','kneeling editorial pose','walking candid pose','hands-in-hair pose','profile portrait pose','lying on side pose','relaxed leaning pose'],
-              ['front view','three-quarter view','side profile','back view','looking over shoulder','eyes to camera','looking away from camera','dynamic fashion movement','relaxed natural posture','classic magazine composition'],
-              ['full-body framing','waist-up framing','close-up portrait','wide environmental shot','mirror composition','editorial crop','cinematic composition','symmetrical composition','candid composition','fine-art composition']
-            );
-            const ageDictionary=makeDictionary(
-              ['21-year-old adult','24-year-old adult','27-year-old adult','30-year-old adult','33-year-old adult','36-year-old adult','40-year-old adult','44-year-old adult','48-year-old adult','52-year-old adult'],
-              ['clearly adult appearance','mature adult appearance','young adult appearance','confident mature appearance','natural age-appropriate styling','professional adult model','experienced fashion model','adult glamour model','adult editorial model','adult portrait subject'],
-              ['studio portrait','fashion editorial','glamour photography','fine-art portrait','boudoir editorial','cinematic portrait','beauty campaign','magazine photoshoot','professional portfolio','natural-light photography']
-            );
-            const groupDictionary=makeDictionary(
-              ['one adult model','two adult models','three adult models','four adult models','five adult models','six adult models','seven adult models','eight adult models','nine adult models','ten adult models'],
-              ['solo portrait composition','duo portrait composition','small group portrait','editorial ensemble','balanced group arrangement','paired fashion composition','studio group portrait','fashion campaign composition','all participants clearly adults','consenting adult models'],
-              ['professional studio photography','glamour editorial photography','fashion magazine photoshoot','cinematic portrait session','fine-art group portrait','boudoir editorial photography','luxury campaign photography','natural-light photoshoot','tasteful adult glamour session','high-end photography']
-            );
+            // Восемь независимых словарей по 1 000 уникальных комбинаций.
+            const raceDictionary=makeDictionary(['European','East Asian','South Asian','African','Latina','Middle Eastern','Mediterranean','Southeast Asian','mixed-heritage','Central Asian'],['appearance','features','heritage','look','complexion','facial features','natural features','editorial look','distinctive features','classic features'],['adult woman','adult model','glamour model','fashion model','portrait subject','adult performer','editorial model','beauty model','photographic subject','adult character']);
+            const ageDictionary=makeDictionary(['21','22','24','26','28','30','32','35','38','42'],['year old','years old','year-old','years-of-age','year-old adult','years-old adult','aged','adult aged','mature adult aged','adult, age'],['adult woman','adult model','adult subject','adult performer','adult character','fashion model','glamour model','portrait model','professional model','clearly adult']);
+            const poseDictionary=makeDictionary(['intimate embrace','passionate kissing','sensual close embrace','reclining together','standing face to face','seated intimate pose','lying side by side','over-the-shoulder pose','romantic embrace','sensual fashion pose'],['consensual adult couple','two consenting adults','adult partners','adult models','romantic adult partners','fully clothed adult models','tasteful adult intimacy','non-explicit adult scene','adult glamour editorial','cinematic adult portrait'],['front view','side view','three-quarter view','full-body framing','waist-up framing','natural posture','cinematic composition','editorial composition','soft natural pose','looking toward camera']);
+            const environmentDictionary=makeDictionary(['luxury hotel suite','modern loft','sunlit bedroom','dark velvet boudoir','professional photo studio','seaside villa','rooftop at sunset','minimalist apartment','warm candlelit room','cinematic backstage'],['soft window light','golden-hour light','warm ambient light','dramatic studio light','neon accent light','natural morning light','candlelit glow','softbox lighting','moody blue light','cinematic rim light'],['luxury interior','editorial photo set','romantic atmosphere','fashion campaign setting','clean backdrop','cinematic scene','private portrait setting','magazine location','fine-art photo setting','professional photoshoot']);
+            const bodyDictionary=makeDictionary(['slim','athletic','curvy','plus-size','petite','tall','muscular','softly toned','hourglass','average'],['natural proportions','balanced proportions','defined silhouette','soft silhouette','strong posture','graceful silhouette','fit appearance','full figure','lean figure','voluptuous figure'],['adult body type','adult model physique','natural adult figure','glamour model physique','fashion model figure','realistic proportions','editorial silhouette','photographic figure','healthy adult build','natural body shape']);
+            const hairDictionary=makeDictionary(['long','shoulder-length','short','chin-length','waist-length','cropped','medium-length','very long','layered','asymmetrical'],['black','dark brown','chestnut','blonde','platinum blonde','auburn','red','silver','copper','dark brown with highlights'],['straight hairstyle','loose waves','natural curls','soft curls','braided hairstyle','sleek bob','messy bun','high ponytail','pixie cut','layered hairstyle']);
+            const breastShapeDictionary=makeDictionary(['natural','rounded','teardrop','wide-set','close-set','asymmetric','projected','shallow','full','soft'],['balanced shape','gentle slope','natural contour','subtle cleavage','wide spacing','close spacing','soft contour','rounded contour','natural profile','proportional shape'],['adult anatomy','natural appearance','realistic anatomy','non-augmented appearance','glamour photography styling','editorial portrait styling','natural body proportions','realistic body shape','adult model appearance','tasteful boudoir styling']);
+            const breastSizeDictionary=makeDictionary(['small','medium','full','large','very full','petite','moderately full','naturally full','subtle','prominent'],['natural bust','adult bust','proportional bust','balanced bust','soft silhouette','curvy silhouette','glamour silhouette','natural proportions','realistic proportions','editorial styling'],['adult woman','adult model','adult portrait subject','glamour model','fashion model','boudoir model','professional model','adult character','editorial subject','clearly adult']);
             const generatedQuery=imagePage.querySelector('#albionGeneratedQuery');
             const setMediaMode=mode=>{
               mediaMode=mode;
@@ -720,17 +699,17 @@ class MainActivity : Activity() {
               imageLevelText.textContent=imageThemes[n].name;
               adultControls.style.display=(n>=4&&adultAllowed)?'block':'none';
             };
+
             const makeAdultSearchQuery=()=>{
-              const appearance=randomFrom(appearanceDictionary);
-              const styling=randomFrom(stylingDictionary);
+              const race=randomFrom(raceDictionary);
+              const age=randomFrom(ageDictionary);
+              const pose=randomFrom(poseDictionary);
               const environment=randomFrom(environmentDictionary);
-              const age=ageSelect.value;
-              const race=raceSelect.value==='any ethnicity'?randomFrom(['European appearance','East Asian appearance','South Asian appearance','African appearance','Latina appearance','Middle Eastern appearance','Southeast Asian appearance','mixed-heritage appearance']):raceSelect.value;
-              const pose=poseSelect.value;
-              const breast=breastSelect.value==='any natural breast size'?randomFrom(['small natural breasts','medium natural breasts','large breasts']):breastSelect.value;
-              const group=randomFrom(groupDictionary);
-              const intensity=Number(imageLevel.value)===5?'bold sensual adult glamour, non-explicit':'tasteful sensual adult glamour, non-explicit';
-              return [appearance,race,age,styling,environment,pose,breast,group,intensity,'all depicted people are consenting adults aged 21 or older'].join(', ');
+              const body=randomFrom(bodyDictionary);
+              const hair=randomFrom(hairDictionary);
+              const breastShape=randomFrom(breastShapeDictionary);
+              const breastSize=randomFrom(breastSizeDictionary);
+              return [race,age,pose,environment,body,hair,breastShape,breastSize,'adult glamour photography'].join(', ');
             };
             window.__albionGoogleImageResult=(url,requestId)=>{
               if(requestId!==imageRequest)return;
