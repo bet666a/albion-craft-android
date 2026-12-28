@@ -96,11 +96,17 @@ class MainActivity : Activity() {
 
                 val fields = searchInput.split("|")
                 val isStructured = fields.size >= 5 && fields[0] == "FILTERS"
-                val selectedFilters = if (isStructured) listOf(fields[1], fields[3], fields[4])
-                    .map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("any ", true) && !it.equals("Any", true) }
-                else searchInput.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(3)
+                val selectedFilters = if (isStructured) listOf(fields[1], fields[2], fields[3], fields[4])
+                    .map { it.trim() }
+                    .filter { value ->
+                        value.isNotBlank() &&
+                            !value.equals("random", true) &&
+                            !value.startsWith("any ", true) &&
+                            !value.equals("Any", true)
+                    }
+                else searchInput.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(4)
 
-                if (selectedFilters.isEmpty()) throw IllegalStateException("Choose at least one searchable filter")
+                if (selectedFilters.isEmpty()) throw IllegalStateException("No filters selected. Choose at least one filter; empty filters are not sent.")
                 val resolvedTags = linkedSetOf<String>()
                 val unsupported = mutableListOf<String>()
                 for (filter in selectedFilters) {
@@ -108,17 +114,20 @@ class MainActivity : Activity() {
                         java.net.URLEncoder.encode(filter, "UTF-8")
                     val suggestions = getJsonArray(suggestUrl, token)
                     val normalized = filter.lowercase().replace(Regex("[^a-z0-9]+"), "")
-                    val matches = (0 until suggestions.length()).mapNotNull { i ->
+                    val exact = (0 until suggestions.length()).mapNotNull { i ->
                         val item = suggestions.optJSONObject(i) ?: return@mapNotNull null
                         val text = item.optString("text").trim()
                         val count = item.optInt("gifs", 0)
-                        if (text.isBlank() || count <= 0) null else Triple(text, count, text.lowercase().replace(Regex("[^a-z0-9]+"), ""))
-                    }
-                    val chosen = matches.firstOrNull { it.third == normalized }
-                        ?: matches.firstOrNull { it.third.startsWith(normalized) || normalized.startsWith(it.third) }
-                    if (chosen != null) resolvedTags.add(chosen.first) else unsupported.add(filter)
+                        val tagKey = text.lowercase().replace(Regex("[^a-z0-9]+"), "")
+                        if (text.isNotBlank() && count > 0 && tagKey == normalized) text else null
+                    }.firstOrNull()
+                    if (exact != null) resolvedTags.add(exact) else unsupported.add(filter)
                 }
-                if (resolvedTags.isEmpty()) throw IllegalStateException("RedGIFs has no matching tags for the selected filters: " + unsupported.joinToString(", "))
+                // Never silently broaden a query: every selected filter must map to an exact RedGIFs tag.
+                if (unsupported.isNotEmpty()) {
+                    throw IllegalStateException("RedGIFs has no exact searchable tag for: " + unsupported.joinToString(", ") + ". No broader search was run.")
+                }
+                if (resolvedTags.size != selectedFilters.size) throw IllegalStateException("Some selected filters could not be applied exactly.")
                 val searchText = resolvedTags.joinToString("+")
                 val encoded = java.net.URLEncoder.encode(searchText, "UTF-8")
                 val result = getJson("https://api.redgifs.com/v2/gifs/search?search_text=" + encoded + "&order=latest&count=40&page=1", token)
@@ -133,7 +142,7 @@ class MainActivity : Activity() {
                 }
                 val total = result.optInt("total", urls.length())
                 val applied = resolvedTags.joinToString(", ")
-                val warning = if (unsupported.isEmpty()) "" else " · unsupported: " + unsupported.joinToString(", ")
+                val warning = ""
                 runOnUiThread {
                     if (requestId == activeGoogleSearchRequest) {
                         if (urls.length() > 0) {
@@ -1622,6 +1631,9 @@ class MainActivity : Activity() {
                                       const result=$('adultFallbackResult');
                                       const video=$('adultVideoResult');
                                       let mediaCandidates=[], mediaIndex=-1;
+                                      result.onload=null;result.onerror=null;result.removeAttribute('src');result.style.display='none';
+                                      video.pause();video.removeAttribute('src');video.load();video.style.display='none';
+                                      $('adultPrevious').disabled=true;$('adultNext').disabled=true;
                                       const showCandidate=(index)=>{
                                         if(index<0||index>=mediaCandidates.length)return;
                                         mediaIndex=index;
@@ -1651,7 +1663,7 @@ class MainActivity : Activity() {
                                       window.__albionGoogleImageResult=function(url,returnedId){
                                         if(returnedId!==requestId)return;
                                         mediaCandidates=url?[url]:[];
-                                        if(!mediaCandidates.length){$('adultStatus').textContent='No direct media file found. Change filters or search again.';return;}
+                                        if(!mediaCandidates.length){result.removeAttribute('src');result.style.display='none';video.pause();video.removeAttribute('src');video.load();video.style.display='none';$('adultStatus').textContent='No results for this exact filter combination. Previous media cleared.';return;}
                                         showCandidate(0);
                                       };
                                       window.__albionGoogleImageCandidates=function(json,returnedId){
