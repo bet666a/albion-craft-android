@@ -37,27 +37,25 @@ class MainActivity : Activity() {
     private lateinit var nativeNavigationBar: View
     private lateinit var searchResultsBackButton: Button
 
-    private fun showAdultSearchResults(url: String) {
+    private fun startHiddenAdultMediaSearch(url: String) {
         runOnUiThread {
             if (!::googleSearchWebView.isInitialized || !::webView.isInitialized) return@runOnUiThread
-            showingAdultSearchResults = true
-            webView.visibility = View.GONE
+            showingAdultSearchResults = false
+            // Search in a background WebView; keep only the chosen media visible in the app UI.
             googleSearchWebView.visibility = View.VISIBLE
-            googleSearchWebView.alpha = 1f
-            googleSearchWebView.isClickable = true
-            googleSearchWebView.isFocusable = true
+            googleSearchWebView.alpha = 0.01f
+            googleSearchWebView.isClickable = false
+            googleSearchWebView.isFocusable = false
             (googleSearchWebView.layoutParams as? FrameLayout.LayoutParams)?.let {
-                it.topMargin = dp(130)
+                it.topMargin = dp(76)
                 it.bottomMargin = dp(0)
                 googleSearchWebView.layoutParams = it
             }
-            googleSearchWebView.loadUrl(url)
-            googleSearchWebView.bringToFront()
+            webView.visibility = View.VISIBLE
+            webView.bringToFront()
+            if (::searchResultsBackButton.isInitialized) searchResultsBackButton.visibility = View.GONE
             if (::nativeNavigationBar.isInitialized) nativeNavigationBar.bringToFront()
-            if (::searchResultsBackButton.isInitialized) {
-                searchResultsBackButton.visibility = View.VISIBLE
-                searchResultsBackButton.bringToFront()
-            }
+            googleSearchWebView.loadUrl(url)
         }
     }
 
@@ -119,7 +117,7 @@ class MainActivity : Activity() {
                     "video" -> "https://www.youtube.com/results?search_query=$encoded"
                     else -> "https://www.bing.com/images/search?q=$encoded"
                 }
-                if (adultSearch) showAdultSearchResults(url)
+                if (adultSearch) startHiddenAdultMediaSearch(url)
                 else {
                     hideAdultSearchResults()
                     googleSearchWebView.loadUrl(url)
@@ -1502,7 +1500,7 @@ class MainActivity : Activity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    if (view === googleSearchWebView && !activeAdultSearch) {
+                    if (view === googleSearchWebView) {
                         val requestId = activeGoogleSearchRequest
                         googleSearchAttempt = 0
                         view.evaluateJavascript("window.__albionMediaType=" + org.json.JSONObject.quote(activeMediaType), null)
@@ -1520,7 +1518,7 @@ class MainActivity : Activity() {
                     error: android.webkit.WebResourceError?
                 ) {
                     super.onReceivedError(view, request, error)
-                    if (request?.isForMainFrame == true && !activeAdultSearch) {
+                    if (request?.isForMainFrame == true) {
                         sendGoogleImageResult("", activeGoogleSearchRequest)
                     }
                 }
