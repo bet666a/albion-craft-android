@@ -40,6 +40,11 @@ class MainActivity : Activity() {
             if (enabled && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4102)
         }
 
+        @JavascriptInterface fun getExpensiveReports(): String {
+            val prefs = getSharedPreferences("albion_killboard", MODE_PRIVATE)
+            return prefs.getString("expensive_reports", "[]") ?: "[]"
+        }
+
         @JavascriptInterface fun marketPrices(idsJson: String, server: String): String {
             return try {
                 val ids=org.json.JSONArray(idsJson)
@@ -632,14 +637,16 @@ class MainActivity : Activity() {
                 let d=ev;
                 if(id){try{d=await getJson(api()+'/events/'+encodeURIComponent(id));}catch(detailError){if(!ev.Victim||!ev.Killer)throw detailError;d=ev;}}
                 const killer=d.Killer||{}, victim=d.Victim||{};
+                if(!d || typeof d!=='object') throw new Error('API вернул пустой отчёт для этого события');
                 const participants=Array.isArray(d.Participants)?d.Participants:(Array.isArray(d.GroupMembers)?d.GroupMembers:[]);
                 const kItems=slots(killer.Equipment),vItems=slots(victim.Equipment);
-                const kInv=Array.isArray(killer.Inventory)?killer.Inventory:[],vInv=Array.isArray(victim.Inventory)?victim.Inventory:[];
-                const all=kItems.concat(vItems).map(x=>x.id).concat(kInv.concat(vInv).map(x=>x.Type||x.type||''));
+                const safeInventory=a=>(Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object'&&(x.Type||x.type)).map(x=>({Type:x.Type||x.type,Count:Number(x.Count||x.count||1),Quality:x.Quality||x.quality||1}));
+                const kInv=safeInventory(killer.Inventory),vInv=safeInventory(victim.Inventory);
+                const all=kItems.concat(vItems).map(x=>x.id).concat(kInv.concat(vInv).map(x=>x.Type));
                 const prices=await itemValues(all);
-                const total=arr=>arr.reduce((s,x)=>s+(prices[x.id]||prices[x.Type||x.type]||0)*Number(x.count||x.Count||1),0);
+                const total=arr=>arr.reduce((sum,x)=>{if(!x)return sum;const id=x.id||x.Type||x.type||'';return sum+(prices[id]||0)*Number(x.count||x.Count||1);},0);
                 const kValue=total(kItems),vValue=total(vItems),kBag=total(kInv),vBag=total(vInv);
-                const itemHtml=arr=>arr.length?arr.map(x=>'<div class="kb-item"><img loading="lazy" src="https://render.albiononline.com/v1/item/'+encodeURIComponent(x.id||x.Type||x.type)+'?quality='+(x.quality||x.Quality||1)+'&size=64"><span>'+esc(x.slot||'Сумка')+' · '+esc(x.id||x.Type||x.type)+' ×'+esc(x.count||x.Count||1)+'<br>'+esc(prices[x.id||x.Type||x.type]?((prices[x.id||x.Type||x.type]*(x.count||x.Count||1)).toLocaleString('en-US')+' серебра'):'цена неизвестна')+'</span></div>').join(''):'<div class="kb-muted">Список предметов недоступен в ответе API.</div>';
+                const itemHtml=arr=>arr.length?arr.filter(Boolean).map(x=>'<div class="kb-item"><img loading="lazy" src="https://render.albiononline.com/v1/item/'+encodeURIComponent(x.id||x.Type||x.type)+'?quality='+(x.quality||x.Quality||1)+'&size=64"><span>'+esc(x.slot||'Сумка')+' · '+esc(x.id||x.Type||x.type)+' ×'+esc(x.count||x.Count||1)+'<br>'+esc(prices[x.id||x.Type||x.type]?((prices[x.id||x.Type||x.type]*(x.count||x.Count||1)).toLocaleString('en-US')+' серебра'):'цена неизвестна')+'</span></div>').join(''):'<div class="kb-muted">Список предметов недоступен в ответе API.</div>';
                 box.innerHTML='<div class="kb-grid"><div><b>Убийца</b><div>'+person(killer)+'</div><div class="kb-muted">Оценка экипировки: '+Math.round(kValue).toLocaleString('en-US')+'</div><div class="kb-muted">Сумка: '+Math.round(kBag).toLocaleString('en-US')+'</div></div><div><b>Жертва</b><div>'+person(victim)+'</div><div class="kb-muted">Оценка экипировки: '+Math.round(vValue).toLocaleString('en-US')+'</div><div class="kb-muted">Сумка: '+Math.round(vBag).toLocaleString('en-US')+'</div></div></div>'+
                   '<details open><summary>Экипировка убийцы</summary>'+itemHtml(kItems)+'</details><details><summary>Экипировка жертвы</summary>'+itemHtml(vItems)+'</details>'+
                   '<details><summary>Инвентарь убийцы</summary>'+itemHtml(kInv.map(x=>({id:x.Type||x.type,count:x.Count||x.count||1})))+'</details><details><summary>Инвентарь жертвы</summary>'+itemHtml(vInv.map(x=>({id:x.Type||x.type,count:x.Count||x.count||1})))+'</details>'+
@@ -655,8 +662,10 @@ class MainActivity : Activity() {
              $('kbEvents').after(expensivePanel);
              function renderExpensiveReports(){
                let reports=[]; try{reports=JSON.parse(window.AlbionBridge?window.AlbionBridge.getExpensiveReports():'[]');}catch(_){}
-               expensivePanel.innerHTML=reports.length?reports.map(r=>'<article class="kb-event"><b>💎 '+Number(r.value||0).toLocaleString('en-US')+' серебра</b><div>'+esc(r.victim)+' · '+esc(r.date)+'</div><div class="kb-muted">Убийца: '+esc(r.killer)+' · Слава: '+Number(r.fame||0).toLocaleString('en-US')+'</div><details><summary>Состав потерь</summary>'+(r.items||[]).map(x=>'<div class="kb-item"><img src="https://render.albiononline.com/v1/item/'+encodeURIComponent(x.id)+'?quality='+x.quality+'&size=64"><span>'+esc(x.id)+' ×'+x.count+' · '+Number(x.value||0).toLocaleString('en-US')+'</span></div>').join('')+'</details></article>').join(''):'<div class="kb-muted">Пока нет убийств дороже 10 млн. Проверка примерно раз в 15 минут.</div>';
+               if(!Array.isArray(reports))reports=[];
+               expensivePanel.innerHTML=reports.length?reports.map(r=>'<article class="kb-event"><b>💎 '+Number(r.value||0).toLocaleString('en-US')+' серебра</b><div>'+esc(r.victim)+' · '+esc(r.date)+'</div><div class="kb-muted">Убийца: '+esc(r.killer)+' · Слава: '+Number(r.fame||0).toLocaleString('en-US')+'</div><details><summary>Состав потерь</summary>'+((Array.isArray(r.items)?r.items:[]).filter(Boolean)).map(x=>'<div class="kb-item"><img loading="lazy" src="https://render.albiononline.com/v1/item/'+encodeURIComponent(x.id||'')+'?quality='+(x.quality||1)+'&size=64"><span>'+esc(x.id||'')+' ×'+Number(x.count||1)+' · '+Number(x.value||0).toLocaleString('en-US')+'</span></div>').join('')+'</details></article>').join(''):'<div class="kb-muted">Пока нет убийств дороже 10 млн. История обновляется автоматически при фоновом мониторинге.</div>';
              }
+             window.setInterval(()=>{if(expensivePanel.style.display!=='none')renderExpensiveReports();},15000);
              expensiveButton.onclick=()=>{const open=expensivePanel.style.display!=='none';expensivePanel.style.display=open?'none':'block';$('kbEvents').style.display=open?'':'none';if(!open)renderExpensiveReports();};
              $('kbKills').onclick=()=>{mode='kills';$('kbKills').classList.add('active');$('kbDeaths').classList.remove('active');loadEvents();};
             $('kbDeaths').onclick=()=>{mode='deaths';$('kbDeaths').classList.add('active');$('kbKills').classList.remove('active');loadEvents();};
