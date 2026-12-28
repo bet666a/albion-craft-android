@@ -182,7 +182,7 @@ class MainActivity : Activity() {
                   catch(e2) { return null; }
                 }
               };
-              const isRedGifs = /(^|\\.)redgifs\\.com$/i.test(location.hostname);
+              const isRedGifs = /(^|\.)redgifs\.com$/i.test(location.hostname);
               if (isRedGifs) {
                 // RedGIFs renders search cards with JavaScript; inspect cards, metadata and embedded media URLs.
                 document.querySelectorAll('video, source, meta[property="og:video"], meta[property="og:video:url"], a[href*="/watch/"], [data-video], [data-src], [data-url]').forEach(el => {
