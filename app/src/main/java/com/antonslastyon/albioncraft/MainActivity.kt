@@ -33,6 +33,10 @@ class MainActivity : Activity() {
     private var activeAdultSearch = false
     private var activeGifQuery = ""
     private var gifSearchSourceIndex = 0
+    private val adultGifSources = listOf("pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com")
+    private var adultGifSourceIndex = 0
+    private var activeAdultRawQuery = ""
+    private var activeAdultRequestId = 0
     private var showingAdultSearchResults = false
     private lateinit var nativeNavigationBar: View
     private lateinit var searchResultsBackButton: Button
@@ -92,21 +96,14 @@ class MainActivity : Activity() {
                 val parts = if (adultSearch) query.split("|", limit = 3) else emptyList()
                 val sourceDomain = if (adultSearch && parts.size >= 3) parts[1] else ""
                 val rawQuery = if (adultSearch && parts.size >= 3) parts[2] else query
-                val q = if (rawQuery.isBlank()) "random adult" else rawQuery.take(900)
+                val q = if (rawQuery.isBlank()) "adult" else rawQuery.take(900)
+                activeAdultRawQuery = q.replace(Regex("\\s+"), " ").trim()
+                activeAdultRequestId = requestId
+                val suppliedDomain = sourceDomain.trim().lowercase()
+                adultGifSourceIndex = adultGifSources.indexOf(suppliedDomain).let { if (it >= 0) it else 0 }
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
-                // Search across the selected adult-site set through DuckDuckGo.
-                val domain = sourceDomain.trim().lowercase()
-                    .takeIf { adultSearch && it.matches(Regex("[a-z0-9.-]{3,100}")) }
-                // Preserve every selected filter in the query; truncating to five words discarded most of them.
-                val completeQuery = q.replace(Regex("\\s+"), " ").trim()
-                val siteQuery = if (domain != null) "site:$domain $completeQuery" else completeQuery
                 val url = if (adultSearch) {
-                    // Search through Bing Images; original media URLs are read from result metadata.
-                    val searchEncoded = java.net.URLEncoder.encode(siteQuery, "UTF-8")
-                    // Bing Images exposes original image URLs in the stable a.iusc[m] metadata.
-                    // Its animated-GIF filter narrows results before extraction.
-                    val animated = if (mediaType == "gif") "&qft=%2Bfilterui%3Aphoto-animatedgif" else ""
-                    "https://www.bing.com/images/search?q=$searchEncoded&adlt=off$animated"
+                    buildAdultSearchUrl(adultGifSourceIndex)
                 } else when (mediaType) {
                     "gif" -> {
                         activeGifQuery = q
@@ -124,6 +121,28 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
                 sendGoogleImageResult("", requestId)
             }
+        }
+    }
+
+    private fun buildAdultSearchUrl(sourceIndex: Int): String {
+        val domain = adultGifSources[sourceIndex.coerceIn(0, adultGifSources.lastIndex)]
+        val query = "site:$domain $activeAdultRawQuery" + if (activeMediaType == "gif") " animated GIF" else ""
+        val encoded = java.net.URLEncoder.encode(query, "UTF-8")
+        val animated = if (activeMediaType == "gif") "&qft=%2Bfilterui%3Aphoto-animatedgif" else ""
+        return "https://www.bing.com/images/search?q=$encoded&adlt=off$animated"
+    }
+
+    private fun advanceAdultSource(requestId: Int) {
+        runOnUiThread {
+            if (!activeAdultSearch || activeMediaType != "gif" || requestId != activeAdultRequestId) return@runOnUiThread
+            if (adultGifSourceIndex >= adultGifSources.lastIndex) {
+                sendGoogleImageResult("", requestId)
+                return@runOnUiThread
+            }
+            adultGifSourceIndex++
+            googleSearchAttempt = 0
+            googleSearchWebView.stopLoading()
+            startHiddenAdultMediaSearch(buildAdultSearchUrl(adultGifSourceIndex))
         }
     }
 
@@ -242,8 +261,8 @@ class MainActivity : Activity() {
               });
               const originals = Array.from(new Set(originalMedia));
               const filtered = type === 'gif'
-                // Bing's URL filter already requests Animated GIFs; murl is the original media URL.
-                ? (originals.length ? originals : unique.filter(u => /\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u)))
+                // Accept direct GIF files only; ordinary still-image thumbnails are rejected.
+                ? unique.filter(u => /\\.gif(?:[?#]|$)/i.test(u))
                 : type === 'video'
                   ? unique.filter(u => /\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
                   : (originals.length ? originals : unique.filter(u => !/\.(?:js|css|json|xml|html?)(?:[?#]|$)/i.test(u)));
@@ -285,6 +304,8 @@ class MainActivity : Activity() {
                             extractGoogleImageCandidates(googleSearchWebView, requestId)
                         }
                     }, 2200)
+                } else if (activeAdultSearch && activeMediaType == "gif" && adultGifSourceIndex < adultGifSources.lastIndex) {
+                    advanceAdultSource(activeGoogleSearchRequest)
                 } else if (activeMediaType == "gif" && gifSearchSourceIndex < 3 && !activeAdultSearch) {
                     val requestId = activeGoogleSearchRequest
                     gifSearchSourceIndex += 1
@@ -312,6 +333,10 @@ class MainActivity : Activity() {
     inner class AlbionBridge {
         @JavascriptInterface fun searchGoogleImage(query: String, mediaType: String, requestId: Int) {
             startGoogleImageSearch(query, mediaType, requestId)
+        }
+
+        @JavascriptInterface fun advanceAdultSearch(requestId: Int) {
+            advanceAdultSource(requestId)
         }
 
         @JavascriptInterface fun openExternalUrl(url: String) {
@@ -1448,7 +1473,12 @@ class MainActivity : Activity() {
                                       clearMedia(); mediaCandidates=[]; mediaIndex=0;
                                       const tryNextMedia=()=>{
                                         clearTimeout(mediaTimer);
-                                        if(mediaIndex>=mediaCandidates.length){$('adultStatus').textContent='Ссылки найдены, но не загрузились. Нажми «дрочить!» для нового поиска.';return;}
+                                        if(mediaIndex>=mediaCandidates.length){
+                                          $('adultStatus').textContent='На этом сайте GIF не найден. Проверяю следующий источник…';
+                                          if(mode==='gif' && window.AlbionBridge && window.AlbionBridge.advanceAdultSearch) window.AlbionBridge.advanceAdultSearch(requestId);
+                                          else $('adultStatus').textContent='Ссылки найдены, но не загрузились. Нажми «дрочить!» для нового поиска.';
+                                          return;
+                                        }
                                         const url=mediaCandidates[mediaIndex++];
                                         clearMedia();
                                         const isVideo=/\\.(?:mp4|webm)(?:[?#]|$)/i.test(url);
@@ -1460,7 +1490,12 @@ class MainActivity : Activity() {
                                       };
                                       window.__albionGoogleImageResult=function(url,returnedId){
                                         if(returnedId!==requestId)return;
-                                        if(!url){$('adultStatus').textContent='Поиск не вернул файл. Попробуй ещё раз.';return;}
+                                        if(!url){
+                                          $('adultStatus').textContent='На этом сайте GIF не найден. Проверяю следующий источник…';
+                                          if(mode==='gif' && window.AlbionBridge && window.AlbionBridge.advanceAdultSearch) window.AlbionBridge.advanceAdultSearch(requestId);
+                                          else $('adultStatus').textContent='Подходящий файл не найден. Попробуй ещё раз.';
+                                          return;
+                                        }
                                         mediaCandidates=[url];mediaIndex=0;tryNextMedia();
                                       };
                                       window.__albionGoogleImageCandidates=function(json,returnedId){
