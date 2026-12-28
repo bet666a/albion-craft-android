@@ -1156,7 +1156,49 @@ class MainActivity : Activity() {
             if(window.AlbionBridge && $('kbNotify').checked)window.AlbionBridge.setMonitoring(true);
           })();
 
+
           window.__albionEnhancementsInstalled = true;
+        })();
+        (function(){
+          const page=document.getElementById('albionRandomImagePage'); if(!page)return;
+          const sites=[
+          ['Pornhub','pornhub.com'],['XVideos','xvideos.com'],['XNXX','xnxx.com'],['xHamster','xhamster.com'],['RedTube','redtube.com'],['YouPorn','youporn.com'],['Tube8','tube8.com'],['SpankBang','spankbang.com'],['Motherless','motherless.com'],['Eporner','eporner.com'],['TnaFlix','tnaflix.com'],['Porn.com','porn.com'],['Porntrex','porntrex.com'],['Thumbzilla','thumbzilla.com'],['HClips','hclips.com'],['Sex.com','sex.com'],['XGroovy','xgroovy.com'],['Vporn','vporn.com'],['PornDig','porndig.com'],['PornOne','pornone.com'],['Beeg','beeg.com'],['DrTuber','drtuber.com'],['Nuvid','nuvid.com'],['KeezMovies','keezmovies.com'],['Fapello','fapello.com'],['FapHouse','faphouse.com'],['FapNation','fapnation.com'],['AdultEmpire','adultempire.com'],['BangBros','bangbros.com'],['Brazzers','brazzers.com'],['RealityKings','realitykings.com'],['NaughtyAmerica','naughtyamerica.com'],['TeamSkeet','teamskeet.com'],['DigitalPlayground','digitalplayground.com'],['Wicked','wicked.com'],['EvilAngel','evilangel.com'],['FakeHub','fakehub.com'],['JulesJordan','julesjordan.com'],['Mofos','mofos.com'],['Nubiles','nubiles.net'],['Vixen','vixen.com'],['Tushy','tushy.com'],['Blacked','blacked.com'],['Deeper','deeper.com'],['Slayed','slayed.com'],['Girlsway','girlsway.com'],['Lesbea','lesbea.com'],['PornHD','pornhd.com'],['PornMD','pornmd.com'],['PornHD3x','pornhd3x.com'],['Fux','fux.com'],['XVideosRed','xvideos.red'],['PornRabbit','pornrabbit.com'],['PornHits','pornhits.com'],['SexVid','sexvid.xxx'],['PornHeed','pornheed.com'],['NudeVista','nudevista.com'],['XVideos2','xvideos2.com'],['PornFlip','pornflip.com'],['PornTrex','porntrex.com']];
+          page.innerHTML=\`<div style="max-width:900px;margin:12px auto;padding:16px;color:#eef3ff">
+          <h2>Поиск фото и GIF · 18+</h2><p style="color:#aab8cc">60 источников. Поиск публичных материалов с совершеннолетними участниками.</p>
+          <label>Поисковый запрос</label><input id="adultQuery" type="search" placeholder="Например: brunette, redhead, amateur…" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0;background:#17243a;color:white;border:1px solid #52617a;border-radius:10px">
+          <label>Сайт из библиотеки</label><select id="adultSite" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0;background:#17243a;color:white;border:1px solid #52617a;border-radius:10px"></select>
+          <div style="display:flex;gap:8px;margin:10px 0"><button id="adultRandomSite" style="flex:1">🎲 Случайный сайт</button><button class="adultMode" data-mode="image" style="flex:1;background:#d9ad55;color:#172033">Фото</button><button class="adultMode" data-mode="gif" style="flex:1">GIF</button></div>
+          <button id="adultSearchNow" style="width:100%;padding:15px;background:#d9ad55;color:#172033;font-weight:bold">НАЙТИ</button>
+          <div id="adultSearchStatus" style="margin:14px 0;color:#aab8cc">Подтверди возраст 18+.</div>
+          <div style="min-height:260px;display:flex;align-items:center;justify-content:center;background:#080e18;border:1px solid #52617a;border-radius:16px;overflow:hidden">
+          <img id="adultMediaImage" alt="Результат" referrerpolicy="no-referrer" style="display:none;max-width:100%;max-height:78vh;object-fit:contain">
+          <video id="adultMediaVideo" controls autoplay muted loop playsinline style="display:none;width:100%;max-height:78vh"></video></div>
+          <button id="adultNext" style="display:none;width:100%;margin-top:10px">Следующий результат</button>
+          <div id="adultAgeGate" style="position:fixed;inset:0;z-index:100000;background:#000e;display:flex;align-items:center;justify-content:center;padding:20px"><div style="max-width:400px;background:#17243a;border:1px solid #52617a;border-radius:18px;padding:22px"><h2>Только 18+</h2><p>Подтверди, что тебе исполнилось 18 лет. Материалы с несовершеннолетними исключены.</p><button id="adultConfirmAge" style="width:100%;padding:14px;background:#d9ad55;color:#172033">Мне есть 18 лет</button></div></div>
+          </div>\`;
+          const $=id=>page.querySelector('#'+id), select=$('adultSite'), input=$('adultQuery'), status=$('adultSearchStatus'), img=$('adultMediaImage'), vid=$('adultMediaVideo'), next=$('adultNext');
+          sites.forEach(([n,d])=>{const o=document.createElement('option');o.value=d;o.textContent=n+' · '+d;select.appendChild(o);});
+          let allowed=false,mode='image',request=0;
+          const randomSite=()=>select.selectedIndex=Math.floor(Math.random()*sites.length);
+          randomSite(); $('adultRandomSite').onclick=randomSite;
+          page.querySelectorAll('.adultMode').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;page.querySelectorAll('.adultMode').forEach(x=>{x.style.background=x===b?'#d9ad55':'#27364d';x.style.color=x===b?'#172033':'#fff';});});
+          $('adultConfirmAge').onclick=()=>{allowed=true;$('adultAgeGate').style.display='none';status.textContent='Возраст подтверждён. Выбери запрос и источник.';};
+          function search(){
+            if(!allowed){$('adultAgeGate').style.display='flex';return;}
+            const q=(input.value.trim()||'random adult').slice(0,140),domain=select.value,id=++request;
+            img.style.display='none';img.removeAttribute('src');vid.pause();vid.removeAttribute('src');vid.load();vid.style.display='none';next.style.display='none';
+            status.textContent='Ищу '+(mode==='gif'?'GIF':'фото')+' на '+domain+'…';
+            if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domain+'|'+q,mode,id);
+            else status.textContent='Поиск недоступен.';
+          }
+          $('adultSearchNow').onclick=search;next.onclick=search;input.addEventListener('keydown',e=>{if(e.key==='Enter')search();});
+          window.__albionGoogleImageResult=(url,id)=>{
+            if(id!==request)return;
+            if(!url){status.textContent='Прямой файл не найден. Попробуй следующий результат или другой сайт.';next.style.display='block';return;}
+            if(mode==='gif'&&/\.(mp4|webm)([?#]|$)/i.test(url)){vid.src=url;vid.style.display='block';vid.load();vid.play().catch(()=>{});}
+            else{img.onload=()=>status.textContent=(mode==='gif'?'GIF':'Фото')+' загружено · '+select.value;img.onerror=()=>{status.textContent='Источник заблокировал файл. Попробуй ещё раз.';next.style.display='block';};img.src=url;img.style.display='block';}
+            next.style.display='block';
+          };
         })();
     """.trimIndent()
 
