@@ -45,7 +45,7 @@ class MainActivity : Activity() {
                         gifSearchUrl(q, gifSearchSourceIndex)
                     }
                     "video" -> "https://www.youtube.com/results?search_query=" + encoded
-                    else -> "https://www.google.com/search?tbm=isch&udm=2&safe=off&q=" + encoded
+                    else -> "https://www.bing.com/images/search?q=" + encoded
                 }
                 googleSearchWebView.loadUrl(url)
             } catch (_: Exception) {
@@ -60,6 +60,7 @@ class MainActivity : Activity() {
         return when (sourceIndex) {
             0 -> "https://giphy.com/search/" + slug
             1 -> "https://tenor.com/search/" + slug + "-gifs"
+            2 -> "https://www.redgifs.com/gifs/" + slug
             else -> "https://www.google.com/search?tbm=isch&udm=2&q=" + encoded + "+animated+gif"
         }
     }
@@ -113,11 +114,14 @@ class MainActivity : Activity() {
                 urls = media.concat(matches.map(u => u.replace(/\\\//g, '/')))
                   .filter(u => allowed(u) && !/sprite|avatar|logo|preview-placeholder/i.test(u));
               } else {
-                urls = Array.from(document.images)
-                  .filter(i => i.complete && i.naturalWidth >= 80 && i.naturalHeight >= 60)
-                  .map(i => i.currentSrc || i.src)
-                  .filter(u => /^https:\/\//i.test(u) &&
-                    !/logo|icon|avatar|profile|googlelogo/i.test(u));
+                const candidates = Array.from(document.querySelectorAll('img, a[href]')).map(el => {
+                  if (el.tagName === 'A') return el.href || '';
+                  return el.currentSrc || el.src || el.getAttribute('data-src') || el.getAttribute('data-original') || '';
+                });
+                urls = candidates.filter(u => /^https:\/\//i.test(u) &&
+                  /\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(u) &&
+                  !/logo|icon|avatar|profile|googlelogo|sprite/i.test(u));
+                urls = urls.concat(Array.from(document.querySelectorAll('img.mimg')).map(i => i.src).filter(Boolean));
               }
               GoogleImageBridge.onCandidates(JSON.stringify(Array.from(new Set(urls))));
             })();
@@ -149,7 +153,7 @@ class MainActivity : Activity() {
                             extractGoogleImageCandidates(googleSearchWebView, requestId)
                         }
                     }, 2200)
-                } else if (activeMediaType == "gif" && gifSearchSourceIndex < 2) {
+                } else if (activeMediaType == "gif" && gifSearchSourceIndex < 3) {
                     val requestId = activeGoogleSearchRequest
                     gifSearchSourceIndex += 1
                     googleSearchAttempt = 0
