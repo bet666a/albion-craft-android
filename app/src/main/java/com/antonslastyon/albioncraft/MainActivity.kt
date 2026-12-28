@@ -2,6 +2,15 @@ package com.antonslastyon.albioncraft
 
 import android.app.Activity
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.webkit.JavascriptInterface
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -9,6 +18,28 @@ import android.webkit.WebViewClient
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+
+    private fun scheduleKillboard(enabled: Boolean) {
+        val work = WorkManager.getInstance(this)
+        if (!enabled) { work.cancelUniqueWork("albion-killboard-poll"); return }
+        val request = PeriodicWorkRequestBuilder<KillboardWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+        work.enqueueUniquePeriodicWork("albion-killboard-poll", ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    inner class AlbionBridge {
+        @JavascriptInterface fun setPlayer(id: String, name: String, server: String) {
+            val prefs = getSharedPreferences("albion_killboard", MODE_PRIVATE)
+            val changed = prefs.getString("player_id", null) != id || prefs.getString("server", "europe") != server
+            prefs.edit().putString("player_id", id).putString("player_name", name).putString("server", server).apply()
+            if (changed) prefs.edit().putBoolean("baseline_initialized", false).apply()
+        }
+        @JavascriptInterface fun setMonitoring(enabled: Boolean) {
+            getSharedPreferences("albion_killboard", MODE_PRIVATE).edit().putBoolean("notifications_enabled", enabled).apply()
+            scheduleKillboard(enabled)
+            if (enabled && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4102)
+        }
+    }
 
     private val enhancements = """
         (function () {
@@ -430,7 +461,7 @@ class MainActivity : Activity() {
                 <button id="kbSearch">Найти</button>
               </div>
               <div id="kbMatches" class="kb-muted"></div>
-              <div id="kbChosen" class="kb-muted"></div>
+              <div id="kbChosen" class="kb-muted"></div><label class="kb-muted" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="kbNotify" type="checkbox" style="flex:0;width:auto"> Уведомлять об убийствах и смертях (проверка примерно раз в 15 минут)</label>
               <div class="kb-tabs">
                 <button id="kbKills" class="active">Убийства</button>
                 <button id="kbDeaths">Смерти</button>
@@ -466,6 +497,7 @@ class MainActivity : Activity() {
             try {
               const saved = JSON.parse(localStorage.getItem('albionKbPlayer') || 'null');
               if (saved) { player=saved; $('kbServer').value=saved.server||'europe'; $('kbPlayer').value=saved.name||''; }
+              $('kbNotify').checked=localStorage.getItem('albionKbNotify')==='1';
               $('kbCity').value=localStorage.getItem('albionKbCity')||'Caerleon';
             } catch (_) {}
             const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -491,6 +523,7 @@ class MainActivity : Activity() {
             async function selectPlayer(p){
               player={id:p.Id||p.id,name:p.Name||p.name,server:$('kbServer').value};
               localStorage.setItem('albionKbPlayer',JSON.stringify(player));
+              if(window.AlbionBridge) window.AlbionBridge.setPlayer(String(player.id),String(player.name),String(player.server));
               $('kbChosen').textContent='Персонаж: '+player.name+' · '+player.server;
               $('kbMatches').innerHTML='';
               await loadEvents();
@@ -575,9 +608,11 @@ class MainActivity : Activity() {
             $('kbKills').onclick=()=>{mode='kills';$('kbKills').classList.add('active');$('kbDeaths').classList.remove('active');loadEvents();};
             $('kbDeaths').onclick=()=>{mode='deaths';$('kbDeaths').classList.add('active');$('kbKills').classList.remove('active');loadEvents();};
             $('kbReload').onclick=loadEvents;
+            $('kbNotify').onchange=()=>{localStorage.setItem('albionKbNotify',$('kbNotify').checked?'1':'0');if(window.AlbionBridge)window.AlbionBridge.setMonitoring($('kbNotify').checked);};
             $('kbServer').onchange=()=>{if(player){player.server=$('kbServer').value;localStorage.setItem('albionKbPlayer',JSON.stringify(player));loadEvents();}};
             $('kbCity').onchange=()=>{localStorage.setItem('albionKbCity',$('kbCity').value);};
-            if(player)$('kbChosen').textContent='Персонаж: '+player.name+' · '+player.server;
+            if(player){$('kbChosen').textContent='Персонаж: '+player.name+' · '+player.server;if(window.AlbionBridge)window.AlbionBridge.setPlayer(String(player.id),String(player.name),String(player.server));}
+            if(window.AlbionBridge && $('kbNotify').checked)window.AlbionBridge.setMonitoring(true);
           })();
 
           // Select the requested enchantment only when the game-data catalog has a real recipe.
@@ -625,6 +660,7 @@ class MainActivity : Activity() {
             }
         }
         setContentView(webView)
+        webView.addJavascriptInterface(AlbionBridge(), "AlbionBridge")
 
         webView.loadUrl("file:///android_asset/index.html")
     }
