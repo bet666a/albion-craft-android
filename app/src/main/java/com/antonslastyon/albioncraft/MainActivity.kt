@@ -48,12 +48,7 @@ class MainActivity : Activity() {
                 val rawQuery = if (adultSearch && parts.size >= 3) parts[2] else query
                 val q = if (rawQuery.isBlank()) "random" else rawQuery.take(180)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
-                if (adultSearch && sourceDomain.equals("nudevista.com", ignoreCase = true)) {
-                    val section = if (mediaType == "video") "t" else "p"
-                    val nudeVistaUrl = "https://www.nudevista.com/?q=$encoded&s=$section"
-                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(nudeVistaUrl)))
-                    return@runOnUiThread
-                }
+                // Load NudeVista in the in-app WebView and render its media results in the app.
                 val url = if (adultSearch) {
                     val siteQuery = if (sourceDomain.isNotBlank()) "$q site:$sourceDomain" else q
                     val searchEncoded = java.net.URLEncoder.encode(
@@ -114,6 +109,20 @@ class MainActivity : Activity() {
                   return JSON.parse(raw);
                 } catch(e) { return null; }
               };
+              const isNudeVista = /(^|\\.)nudevista\\.com$/i.test(location.hostname);
+              if (isNudeVista) {
+                // Read real media URLs from NudeVista lazy-loaded result cards.
+                document.querySelectorAll('img, video, source, a[href], meta[property="og:image"], meta[property="og:video"]').forEach(el => {
+                  [
+                    el.currentSrc, el.src, el.href, el.getAttribute('data-src'),
+                    el.getAttribute('data-original'), el.getAttribute('data-lazy-src'),
+                    el.getAttribute('data-image'), el.getAttribute('data-video'),
+                    el.getAttribute('content'), el.getAttribute('poster')
+                  ].forEach(add);
+                  const srcset = el.getAttribute('srcset') || el.getAttribute('data-srcset') || '';
+                  srcset.split(',').forEach(part => add(part.trim().split(/\\s+/)[0]));
+                });
+              }
               if (type === 'video') {
                 document.querySelectorAll('a[href]').forEach(a => {
                   try {
@@ -158,7 +167,9 @@ class MainActivity : Activity() {
               }
               const unique = Array.from(new Set(found));
               const filtered = type === 'gif'
-                ? unique.filter(u => /\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u))
+                ? unique.filter(u => /\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u) ||
+                    (isNudeVista && !/\.(?:jpe?g|png|avif)(?:[?#]|$)/i.test(u) &&
+                     !/nudevista\.com\/(?:assets|static|images)\//i.test(u)))
                 : type === 'video'
                   ? unique.filter(u => /youtube\.com\/watch|youtu\.be|\.(?:mp4|webm)(?:[?#]|$)/i.test(u) ||
                       !/bing\.com|microsoft\.com|google\.com/i.test(new URL(u).hostname))
