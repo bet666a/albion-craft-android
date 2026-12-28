@@ -48,6 +48,12 @@ class MainActivity : Activity() {
                 val rawQuery = if (adultSearch && parts.size >= 3) parts[2] else query
                 val q = if (rawQuery.isBlank()) "random" else rawQuery.take(180)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
+                if (adultSearch && sourceDomain.equals("nudevista.com", ignoreCase = true)) {
+                    val section = if (mediaType == "video") "t" else "p"
+                    val nudeVistaUrl = "https://www.nudevista.com/?q=$encoded&s=$section"
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(nudeVistaUrl)))
+                    return@runOnUiThread
+                }
                 val url = if (adultSearch) {
                     val siteQuery = if (sourceDomain.isNotBlank()) "$q site:$sourceDomain" else q
                     val searchEncoded = java.net.URLEncoder.encode(
@@ -753,12 +759,12 @@ class MainActivity : Activity() {
 <button type="button" id="albionOpenAdultSearch" style="width:100%;margin:10px 0;padding:14px;border-radius:12px;background:#d9ad55;color:#172033;font-weight:800">Открыть поиск на выбранном сайте</button><div style="margin:14px 0 8px;font-weight:700">Каталог моделей · сортировка по популярности</div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
 <label style="display:block">Поиск по имени<input id="albionModelSearch" type="search" placeholder="Имя модели" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff;box-sizing:border-box"></label>
-<label style="display:block">Страна<select id="albionModelCountry" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="">Все страны</option></select></label>
+<label style="display:block">Каталог<select id="albionModelCountry" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="">Все модели NudeVista</option></select></label>
 <label style="display:block;grid-column:1/-1">Модель<select id="albionModelSelect" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="__random__">Случайная модель</option></select></label>
 <button type="button" id="albionRandomModel" style="grid-column:1/-1">🎲 Выбрать случайную модель</button>
 <div id="albionModelInfo" style="grid-column:1/-1;font-size:12px;color:#aab8cc">Модель будет выбрана случайно при каждом поиске.</div>
 <label style="display:block;grid-column:1/-1">Сайт-источник<select id="albionAdultSource" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff">
-<option value="pornhub.com">Pornhub</option><option value="xvideos.com">XVideos</option><option value="xhamster.com">xHamster</option><option value="xnxx.com">XNXX</option><option value="redgifs.com">RedGIFs</option><option value="eporner.com">Eporner</option><option value="spankbang.com">SpankBang</option><option value="youporn.com">YouPorn</option><option value="giphy.com">GIPHY</option><option value="tenor.com">Tenor</option>
+<option value="nudevista.com">NudeVista</option>
 </select></label>
 </div>
 <div style="margin:14px 0 8px;font-weight:600">Формат</div><div style="display:flex;gap:8px"><button type="button" class="albionMediaMode active" data-mode="image" style="flex:1">Фото</button><button type="button" class="albionMediaMode" data-mode="gif" style="flex:1">GIF</button><button type="button" class="albionMediaMode" data-mode="video" style="flex:1">Видео</button></div><div style="font-size:12px;color:#aab8cc;margin-top:10px">Показывается один случайный результат прямо в этой вкладке.</div></div><div id="albionTorControls" style="display:none;margin:14px 0;padding:14px;border:1px solid rgba(140,110,220,.45);border-radius:16px;background:rgba(80,60,130,.14)"><div style="font-weight:700;margin-bottom:8px">Tor / Deep Web</div><p style="font-size:12px;color:#c5c3dc;margin:0 0 10px">Откроет введённый публичный .onion-адрес во внешнем Tor Browser. Сам Albion Craft не подключается к Tor напрямую.</p><input id="albionOnionUrl" type="url" placeholder="https://адрес.onion/" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:#17243a;color:#fff;border:1px solid #52617a"><button id="albionOpenTor" style="width:100%;margin-top:10px">Открыть в Tor Browser</button><div id="albionTorStatus" style="font-size:12px;color:#c5c3dc;margin-top:8px">Установи официальный Tor Browser для Android.</div></div><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Найти».</div><div style="margin:10px 0 14px;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)"><div style="font-size:12px;color:#aab8cc;margin-bottom:6px">Поисковый запрос</div><div id="albionGeneratedQuery" style="font-size:14px;line-height:1.45;overflow-wrap:anywhere;color:#eef3ff">Появится после нажатия «Найти»</div></div><button id="albionOpenSource" style="display:none;margin:8px 0;padding:10px 14px">Открыть источник</button><div id="albionPhotoFrame" style="width:100%;min-height:260px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden"><img id="albionRandomImage" alt="Случайный контент" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain"><iframe id="albionRandomVideo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="display:none;width:100%;aspect-ratio:16/9;border:0"></iframe><video id="albionRandomClip" playsinline muted loop controls style="display:none;width:100%;max-height:78vh;background:#000"></video></div><div id="albionAdultModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:22px"><div style="width:100%;max-width:420px;background:#17243a;border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:22px;box-shadow:0 20px 60px #000"><h2 style="margin:0 0 12px">Раздел 18+</h2><p style="color:#c2ccda">Подтверди, что тебе исполнилось 18 лет. Здесь доступны только легальные материалы с совершеннолетними участниками.</p><div style="display:flex;gap:10px;margin-top:20px"><button id="albionAdultCancel" style="flex:1">Отмена</button><button id="albionAdultConfirm" style="flex:1">Мне 18+</button></div></div></div><div style="font-size:11px;color:#8998ad;margin-top:10px">Для GIF используется поиск анимированных изображений, для видео — видеорезультаты Google. Доступность зависит от источника и сети.</div></section>`;
@@ -808,41 +814,34 @@ class MainActivity : Activity() {
             const hairDictionary=makeDictionary(['long','shoulder-length','short','chin-length','waist-length','cropped','medium-length','very long','layered','asymmetrical'],['black','dark brown','chestnut','blonde','platinum blonde','auburn','red','silver','copper','dark brown with highlights'],['straight hairstyle','loose waves','natural curls','soft curls','braided hairstyle','sleek bob','messy bun','high ponytail','pixie cut','layered hairstyle']);
             const breastShapeDictionary=makeDictionary(['natural','rounded','teardrop','wide-set','close-set','asymmetric','projected','shallow','full','soft'],['balanced shape','gentle slope','natural contour','subtle cleavage','wide spacing','close spacing','soft contour','rounded contour','natural profile','proportional shape'],['adult anatomy','natural appearance','realistic anatomy','non-augmented appearance','glamour photography styling','editorial portrait styling','natural body proportions','realistic body shape','adult model appearance','tasteful boudoir styling']);
             const breastSizeDictionary=makeDictionary(['small','medium','full','large','very full','petite','moderately full','naturally full','subtle','prominent'],['natural bust','adult bust','proportional bust','balanced bust','soft silhouette','curvy silhouette','glamour silhouette','natural proportions','realistic proportions','editorial styling'],['adult woman','adult model','adult portrait subject','glamour model','fashion model','boudoir model','professional model','adult character','editorial subject','clearly adult']);
-            // Curated adult-performer catalog. Ranks are shown only where the 2025 public ranking gave an exact position.
+            // Популярные модели из открытого каталога NudeVista (/models/).
+            // Позиции соответствуют текущему списку Popular models на сайте.
             const adultPerformers=[
-              {name:'Angela White',country:'Австралия',rank:2},
-              {name:'Violet Myers',country:'США',rank:3},
-              {name:'Bonnie Blue',country:'Великобритания',rank:4},
-              {name:'Lana Rhoades',country:'США',rank:5},
-              {name:'Lily Phillips',country:'Великобритания',rank:6},
-              {name:'Martina Smeraldi',country:'Италия',rank:18},
-              {name:'Blake Blossom',country:'США',rank:null},
-              {name:'Eva Elfie',country:'Россия',rank:null},
-              {name:'Jessica Sodi',country:'Мексика',rank:null},
-              {name:'Josephine Jackson',country:'Украина',rank:null},
-              {name:'Mia Malkova',country:'США',rank:null},
-              {name:'Rae Lil Black',country:'Япония',rank:null}
+              {name:'Linny Mae',source:'NudeVista',rank:1},
+              {name:'Betsy Blue',source:'NudeVista',rank:2},
+              {name:'Cory Chase',source:'NudeVista',rank:3},
+              {name:'Phoenix Marie',source:'NudeVista',rank:4},
+              {name:'Lisa Ann',source:'NudeVista',rank:5},
+              {name:'Charli Hope',source:'NudeVista',rank:6},
+              {name:'Adriana Chechik',source:'NudeVista',rank:7},
+              {name:'Cherie Deville',source:'NudeVista',rank:8},
+              {name:'Ava Addams',source:'NudeVista',rank:9}
             ];
             const getFilteredPerformers=()=>{
               const q=(performerSearch.value||'').trim().toLowerCase();
               const country=performerCountry.value;
-              return adultPerformers.filter(p=>(!q||p.name.toLowerCase().includes(q))&&(!country||p.country===country))
+              return adultPerformers.filter(p=>(!q||p.name.toLowerCase().includes(q)))
                 .sort((a,b)=>(a.rank||999)-(b.rank||999)||a.name.localeCompare(b.name));
             };
             const renderPerformerOptions=()=>{
               const previous=performerSelect.value||'__random__';
-              const countries=Array.from(new Set(adultPerformers.map(p=>p.country))).sort((a,b)=>a.localeCompare(b));
-              const selectedCountry=performerCountry.value;
-              if(performerCountry.options.length===1){
-                countries.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;performerCountry.appendChild(o);});
-              }
               const list=getFilteredPerformers();
               performerSelect.innerHTML='<option value="__random__">Случайная модель</option>'+
-                list.map(p=>'<option value="'+p.name.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+p.name+' · '+p.country+(p.rank?' · #'+p.rank:'')+'</option>').join('');
+                list.map(p=>'<option value="'+p.name.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+p.name+' · NudeVista #'+p.rank+'</option>').join('');
               performerSelect.value=list.some(p=>p.name===previous)?previous:'__random__';
               const selected=list.find(p=>p.name===performerSelect.value);
               performerInfo.textContent=selected
-                ? selected.name+' · '+selected.country+(selected.rank ? ' · место №'+selected.rank+' в рейтинге Pornhub за 2025 год' : ' · популярная модель из каталога')
+                ? selected.name+' · NudeVista, популярность #'+selected.rank
                 : 'Случайная модель будет выбрана из текущего списка.';
             };
             renderPerformerOptions();
@@ -854,7 +853,7 @@ class MainActivity : Activity() {
               if(!list.length){performerInfo.textContent='По этому фильтру моделей нет.';return;}
               const p=list[Math.floor(Math.random()*list.length)];
               performerSelect.value=p.name;
-              performerInfo.textContent='Выбрана случайно: '+p.name+' · '+p.country+(p.rank?' · рейтинг #'+p.rank:'');
+              performerInfo.textContent='Выбрана случайно: '+p.name+' · NudeVista #'+p.rank;
             };
             const generatedQuery=imagePage.querySelector('#albionGeneratedQuery');
             const setMediaMode=mode=>{
@@ -958,20 +957,9 @@ class MainActivity : Activity() {
               if(!adultAllowed){imageStatus.textContent='Сначала подтверди возраст 18+.';adultModal.style.display='flex';return;}
               const q=makeAdultSearchQuery();
               const encoded=encodeURIComponent(q);
-              const domain=adultSource.value;
-              const urls={
-                'pornhub.com':'https://www.pornhub.com/video/search?search='+encoded,
-                'xvideos.com':'https://www.xvideos.com/?k='+encoded,
-                'xhamster.com':'https://xhamster.com/search/'+encoded,
-                'xnxx.com':'https://www.xnxx.com/search/'+encoded,
-                'redgifs.com':'https://www.redgifs.com/gifs/'+encoded,
-                'eporner.com':'https://www.eporner.com/search/'+encoded,
-                'spankbang.com':'https://spankbang.com/s/'+encoded,
-                'youporn.com':'https://www.youporn.com/search/?query='+encoded,
-                'giphy.com':'https://giphy.com/search/'+encoded,
-                'tenor.com':'https://tenor.com/search/'+encoded+'-gifs'
-              };
-              const url=urls[domain]||('https://www.bing.com/search?q='+encodeURIComponent('site:'+domain+' '+q));
+              const domain='nudevista.com';
+              const section=mediaMode==='video'?'t':'p';
+              const url='https://www.nudevista.com/?q='+encoded+'&s='+section;
               generatedQuery.textContent=q;
               imageStatus.textContent='Открываю поиск на '+domain+'…';
               if(window.AlbionBridge&&window.AlbionBridge.openExternalUrl)window.AlbionBridge.openExternalUrl(url);
@@ -988,7 +976,7 @@ class MainActivity : Activity() {
               clipEl.pause();clipEl.removeAttribute('src');clipEl.load();clipEl.style.display='none';
               openSourceButton.style.display='none';lastExternalUrl='';imageEl.removeAttribute('src');
               generatedQuery.textContent=query;
-              imageStatus.textContent='Ищу на '+(n===1?adultSource.options[adultSource.selectedIndex].text:'Bing Images')+'…';
+              imageStatus.textContent=n===1?'Открываю поиск NudeVista…':'Ищу изображения в Bing…';
               if(imageTimeout)clearTimeout(imageTimeout);
               imageTimeout=setTimeout(()=>{if(request===imageRequest)imageStatus.textContent='Источник не ответил за 30 секунд. Попробуй ещё раз или выбери другой сайт.';},30000);
               if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage(searchQuery,searchMode,request);
