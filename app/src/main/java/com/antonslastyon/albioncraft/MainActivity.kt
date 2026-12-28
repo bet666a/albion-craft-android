@@ -228,14 +228,14 @@ class MainActivity : Activity() {
                 ['data-iurl','data-ou','data-fullres'].forEach(k => add(el.getAttribute(k)));
               });
               const unique = Array.from(new Set(found)).filter(u => {
-                try { const x=new URL(u); return !/google\\.com|gstatic\\.com|googleusercontent\\.com|bing\\.com|microsoft\\.com/i.test(x.hostname) && !/\\.(?:svg|ico)(?:[?#]|$)/i.test(x.href); }
+                try { const x=new URL(u); return !/google\.com|gstatic\.com|googleusercontent\.com|bing\.com|microsoft\.com/i.test(x.hostname) && !/\.(?:svg|ico)(?:[?#]|$)/i.test(x.href); }
                 catch(e) { return false; }
               });
               const filtered = type === 'gif'
-                ? unique.filter(u => /\\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u))
+                ? unique.filter(u => /\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u))
                 : type === 'video'
-                  ? unique.filter(u => /\\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
-                  : unique.filter(u => /\\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(u) || /\\.(?:php|ashx)(?:[?#]|$)/i.test(u));
+                  ? unique.filter(u => /\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
+                  : unique.filter(u => /\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(u) || /\.(?:php|ashx)(?:[?#]|$)/i.test(u));
               GoogleImageBridge.onCandidates(JSON.stringify(filtered.slice(0, 40)));
             })();
         """.trimIndent()
