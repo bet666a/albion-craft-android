@@ -72,7 +72,7 @@ class MainActivity : Activity() {
                 if (actressMode) {
                     val username = searchInput.lowercase().replace(Regex("[^a-z0-9]+"), "")
                     if (username.isBlank()) throw IllegalStateException("Actress name is empty")
-                    val creator = getJson("https://api.redgifs.com/v2/users/" + username + "/search?order=recent&count=40&page=1", token)
+                    val creator = getJson("https://api.redgifs.com/v2/users/" + username + "/search?order=latest&count=40&page=1", token)
                     val creatorGifs = creator.optJSONArray("gifs") ?: org.json.JSONArray()
                     val creatorUrls = org.json.JSONArray()
                     val creatorSeen = hashSetOf<String>()
@@ -121,7 +121,7 @@ class MainActivity : Activity() {
                 if (resolvedTags.isEmpty()) throw IllegalStateException("RedGIFs has no matching tags for the selected filters: " + unsupported.joinToString(", "))
                 val searchText = resolvedTags.joinToString("+")
                 val encoded = java.net.URLEncoder.encode(searchText, "UTF-8")
-                val result = getJson("https://api.redgifs.com/v2/gifs/search?search_text=" + encoded + "&order=recent&count=40&page=1", token)
+                val result = getJson("https://api.redgifs.com/v2/gifs/search?search_text=" + encoded + "&order=latest&count=40&page=1", token)
                 val gifs = result.optJSONArray("gifs") ?: org.json.JSONArray()
                 val urls = org.json.JSONArray()
                 val seen = hashSetOf<String>()
