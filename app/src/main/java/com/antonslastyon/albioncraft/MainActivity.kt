@@ -92,10 +92,10 @@ class MainActivity : Activity() {
                 }
               } else if (type === 'gif') {
                 const media = [];
-                const allowed = u => /media\\d*\\.(?:tenor|giphy)\\.com|media\\.tenor\\.com|media\\.giphy\\.com/i.test(u);
+                const allowed = u => /media\d*\.(?:tenor|giphy)\.com|media\.tenor\.com|media\.giphy\.com/i.test(u);
                 document.querySelectorAll('video').forEach(v => {
                   [v.currentSrc, v.src, ...Array.from(v.querySelectorAll('source')).map(x => x.src)]
-                    .filter(u => u && allowed(u) && /\\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
+                    .filter(u => u && allowed(u) && /\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
                     .forEach(u => media.push(u));
                 });
                 document.querySelectorAll('img,source').forEach(el => {
@@ -103,14 +103,14 @@ class MainActivity : Activity() {
                     el.getAttribute('data-image'), el.getAttribute('srcset')]
                     .filter(Boolean).forEach(raw => {
                       String(raw).split(',').forEach(part => {
-                        const u = part.trim().split(/\\s+/)[0];
-                        if (allowed(u) && /\\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u)) media.push(u);
+                        const u = part.trim().split(/\s+/)[0];
+                        if (allowed(u) && /\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u)) media.push(u);
                       });
                     });
                 });
                 const html = document.documentElement ? document.documentElement.innerHTML : '';
-                const matches = html.match(/https?:\\\\?\\/\\\\?\\/(?:media\\d*\\.giphy\\.com|media\\.tenor\\.com)[^"'\\s<>]+?\\.(?:mp4|webm|gif|webp)(?:\\?[^"'\\s<>]*)?/gi) || [];
-                urls = media.concat(matches.map(u => u.replace(/\\\\/g, '')))
+                const matches = html.match(/https?:\/\/[^"'\\s<>]+?\.(?:mp4|webm|gif|webp)(?:\?[^"'\\s<>]*)?/gi) || [];
+                urls = media.concat(matches.map(u => u.replace(/\\\//g, '/')))
                   .filter(u => allowed(u) && !/sprite|avatar|logo|preview-placeholder/i.test(u));
               } else {
                 urls = Array.from(document.images)
