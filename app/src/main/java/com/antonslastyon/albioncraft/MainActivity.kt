@@ -61,8 +61,15 @@ class MainActivity : Activity() {
                   .map(a => a.href)
                   .map(u => {
                     try {
-                      const x = new URL(u);
-                      if (x.hostname.includes('youtube.com') && x.pathname === '/watch') return 'https://www.youtube.com/watch?v=' + x.searchParams.get('v');
+                      let x = new URL(u);
+                      if (x.hostname.includes('google.') && (x.pathname === '/url' || x.pathname === '/imgres')) {
+                        const target = x.searchParams.get('q') || x.searchParams.get('url') || x.searchParams.get('imgurl');
+                        if (target) x = new URL(target);
+                      }
+                      if (x.hostname.includes('youtube.com') && x.pathname === '/watch') {
+                        const id = x.searchParams.get('v');
+                        return id ? 'https://www.youtube.com/watch?v=' + id : '';
+                      }
                       if (x.hostname === 'youtu.be') return 'https://www.youtube.com/watch?v=' + x.pathname.slice(1);
                     } catch(e) {}
                     return '';
