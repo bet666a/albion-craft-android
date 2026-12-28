@@ -48,7 +48,7 @@ class MainActivity : Activity() {
                 val rawQuery = if (adultSearch && parts.size >= 3) parts[2] else query
                 val q = if (rawQuery.isBlank()) "random adult" else rawQuery.take(900)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
-                // Search across the randomly selected adult-site set in one Bing query.
+                // Search across the selected adult-site set through DuckDuckGo.
                 val domains = sourceDomain.split(",").map { it.trim().lowercase() }
                     .filter { it.matches(Regex("[a-z0-9.-]{3,100}")) }.distinct().take(60)
                 val siteFilter = domains.joinToString(" OR ") { "site:$it" }
@@ -59,9 +59,8 @@ class MainActivity : Activity() {
                         "UTF-8"
                     )
                     when (mediaType) {
-                        "video" -> "https://www.bing.com/videos/search?q=$searchEncoded&adlt=off"
-                        "gif" -> "https://www.bing.com/images/search?q=$searchEncoded&adlt=off&qft=%2Bfilterui%3Aphoto-animatedgif"
-                        else -> "https://www.bing.com/images/search?q=$searchEncoded&adlt=off"
+                        "video" -> "https://duckduckgo.com/?q=$searchEncoded&iax=videos&ia=videos"
+                        else -> "https://duckduckgo.com/?q=$searchEncoded&iax=images&ia=images"
                     }
                 } else when (mediaType) {
                     "gif" -> {
