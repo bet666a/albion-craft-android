@@ -21,6 +21,24 @@ class MainActivity : Activity() {
           const enchantData = window.albionEnchantedRecipes || {};
           if (!itemSelect || !categorySelect) return;
 
+          function canonicalItemId(id) {
+            if (enchantData[id]) return id;
+            const special = {
+              T2_MEAL_SALAD_BEAN: 'T2_MEAL_SALAD',
+              T8_MEAL_BISCUITS_DRAKE: 'T8_MEAL_SPECIAL_FOOD_DRAKE_EGG',
+              T1_MEAL_FISH: 'T1_MEAL_GRILLEDFISH',
+              T1_MEAL_SALAD_SEAWEED: 'T1_MEAL_SEAWEEDSALAD'
+            };
+            if (special[id] && enchantData[special[id]]) return special[id];
+            const candidates = [
+              id.replace(/_AVALONIAN$/, '_AVALON'),
+              id.replace(/_FISH_[A-Z]+$/, '_FISH'),
+              id.replace(/_GIANT$/, '_REVIVE'),
+              id.replace(/_RESISTANCE$/, '_STONESKIN')
+            ];
+            return candidates.find(candidate => candidate !== id && enchantData[candidate]) || id;
+          }
+
           const extraMaterialNames = {
             T1_FISHSAUCE_LEVEL1: { ru: 'Базовый рыбный соус', en: 'Basic Fish Sauce' },
             T1_FISHSAUCE_LEVEL2: { ru: 'Изысканный рыбный соус', en: 'Fancy Fish Sauce' },
@@ -59,7 +77,7 @@ class MainActivity : Activity() {
 
           function populateEnchantments() {
             const base = current();
-            const records = enchantData[base.id] || {};
+            const records = enchantData[canonicalItemId(base.id)] || {};
             const levels = Object.keys(records).map(Number).filter(n => n >= 1 && n <= 3).sort();
             const previous = enchantment.value || localStorage.getItem('albionEnchantment') || '0';
             enchantment.innerHTML = '';
@@ -135,7 +153,7 @@ class MainActivity : Activity() {
           function selectedRecipe() {
             const base = current();
             const level = Number(enchantment.value || 0);
-            const recipe = enchantData[base.id] && enchantData[base.id][String(level)];
+            const canonicalId = canonicalItemId(base.id);\n            const recipe = enchantData[canonicalId] && enchantData[canonicalId][String(level)];
             if (!recipe) return base;
             const ingredients = recipe.ingredients.map(material => {
               const original = base.ingredients.find(i => i.id === material.id);
@@ -150,7 +168,7 @@ class MainActivity : Activity() {
             });
             return {
               ...base,
-              id: level ? base.id + '@' + level : base.id,
+              id: level ? canonicalId + '@' + level : canonicalId,
               yield: recipe.yield || base.yield,
               focus: recipe.focus || 0,
               ingredients: ingredients,
