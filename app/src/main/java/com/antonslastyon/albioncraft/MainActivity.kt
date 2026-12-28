@@ -1328,7 +1328,7 @@ class MainActivity : Activity() {
           <h2>Случайный поиск · 18+</h2><p style="color:#aab8cc">Каждый запуск выбирает один случайный сайт из списка из 60.</p>
           <label>Сгенерированный запрос</label><div id="adultQueryPreview" style="box-sizing:border-box;width:100%;padding:13px;margin:8px 0;background:#17243a;color:white;border:1px solid #52617a;border-radius:10px;line-height:1.55">Нажми «дрочить!»</div>
           <div style="display:flex;gap:8px;margin:10px 0"><button class="adultMode" data-mode="image" style="flex:1;background:#d9ad55;color:#172033">Фото</button><button class="adultMode" data-mode="gif" style="flex:1">GIF</button></div>
-          <button id="adultSearchNow" style="width:100%;padding:15px;background:#d9ad55;color:#172033;font-weight:bold">дрочить!</button>
+          <button id="adultSearchNow" style="width:100%;padding:15px;background:#d9ad55;color:#172033;font-weight:bold">Search</button>
           <div id="adultSearchStatus" style="margin:14px 0;color:#aab8cc">Подтверди возраст 18+.</div>
           <div style="min-height:260px;display:flex;align-items:center;justify-content:center;background:#080e18;border:1px solid #52617a;border-radius:16px;overflow:hidden">
           <img id="adultMediaImage" alt="Результат" referrerpolicy="no-referrer" style="display:none;max-width:100%;max-height:78vh;object-fit:contain">
@@ -1475,22 +1475,26 @@ class MainActivity : Activity() {
                                     imagePage.style.cssText = 'display:none;box-sizing:border-box;max-width:900px;margin:18px auto;padding:18px;color:#eef3ff;background:#101b2d;min-height:75vh;border-radius:18px';
                                     if (imagePage.querySelector('#adultSearchNow')) return imagePage;
                                     imagePage.innerHTML = `
-                                      <h2 style="margin:0 0 8px">Случайный поиск · 18+</h2>
-                                      <p style="color:#aab8cc">Каждое нажатие выбирает случайный сайт из списка и генерирует новые параметры.</p>
+                                      <h2 style="margin:0 0 8px">Random search · 18+</h2>
+                                      <p style="color:#aab8cc">Choose filters, then search. Results stay still until you select Previous or Next.</p>
                                       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0">
-                                        <label>Внешность<select id="adultRace" style="display:block;width:100%;padding:10px"><option>Любая</option><option>Европейская</option><option>Африканская</option><option>Восточноазиатская</option><option>Южноазиатская</option><option>Латиноамериканская</option><option>Ближневосточная</option><option>Смешанная</option></select></label>
-                                        <label>Возраст<select id="adultAge" style="display:block;width:100%;padding:10px"><option value="random">Случайный 18–60</option><option>18–25</option><option>26–35</option><option>36–45</option><option>46–60</option></select></label>
-                                        <label>Поза<select id="adultPose" style="display:block;width:100%;padding:10px"><option>Любая случайная</option><option>Миссионерская</option><option>Наездница</option><option>Обратная наездница</option><option>Догги-стайл</option><option>Ложки</option><option>Стоя</option><option>На боку</option><option>69</option></select></label>
-                                        <label>Размер груди<select id="adultBreast" style="display:block;width:100%;padding:10px"><option>Любой</option><option>Небольшая</option><option>Средняя</option><option>Большая</option><option>Очень большая</option></select></label>
+                                        <label>Appearance<select id="adultRace" style="display:block;width:100%;padding:10px"><option value="any ethnicity">Any</option><option value="European">European</option><option value="African">African</option><option value="East Asian">East Asian</option><option value="South Asian">South Asian</option><option value="Latina">Latina</option><option value="Middle Eastern">Middle Eastern</option><option value="Mixed ethnicity">Mixed ethnicity</option></select></label>
+                                        <label>Age<select id="adultAge" style="display:block;width:100%;padding:10px"><option value="random">Random 21–60</option><option value="21–25">21–25</option><option value="26–35">26–35</option><option value="36–45">36–45</option><option value="46–60">46–60</option></select></label>
+                                        <label>Position<select id="adultPose" style="display:block;width:100%;padding:10px"><option value="any consensual adult position">Any random</option><option value="missionary">Missionary</option><option value="cowgirl">Cowgirl</option><option value="reverse cowgirl">Reverse cowgirl</option><option value="doggy style">Doggy style</option><option value="spooning">Spooning</option><option value="standing">Standing</option><option value="side-by-side">Side-by-side</option><option value="69">69</option></select></label>
+                                        <label>Breast size<select id="adultBreast" style="display:block;width:100%;padding:10px"><option value="any breast size">Any</option><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option><option value="very large">Very large</option></select></label>
                                       </div>
-                                      <div style="display:flex;gap:8px;margin:10px 0"><button id="adultPhoto" style="flex:1;padding:12px">Фото</button><button id="adultGif" style="flex:1;padding:12px">GIF</button></div>
-                                      <button id="adultBuba" style="width:100%;padding:16px;margin:0 0 8px;background:#a855f7;color:white;font-weight:bold;font-size:18px">буба 🎲 · случайная актриса</button>
+                                      <div style="display:flex;gap:8px;margin:10px 0"><button id="adultPhoto" style="flex:1;padding:12px">Photo</button><button id="adultGif" style="flex:1;padding:12px">GIF</button></div>
+                                      <button id="adultBuba" style="width:100%;padding:16px;margin:0 0 8px;background:#a855f7;color:white;font-weight:bold;font-size:18px">Random actress 🎲</button>
                                       <button id="adultSearchNow" style="width:100%;padding:16px;background:#d9ad55;color:#172033;font-weight:bold;font-size:18px">дрочить!</button>
-                                      <div id="adultStatus" style="margin:12px 0;color:#aab8cc">Сначала подтверди возраст 18+.</div>
-                                      <div id="adultPrompt" style="padding:12px;background:#17243a;border-radius:10px;overflow-wrap:anywhere">Здесь появится случайный запрос.</div>
+                                      <div id="adultStatus" style="margin:12px 0;color:#aab8cc">Confirm that you are 18 or older.</div>
+                                      <div id="adultPrompt" style="padding:12px;background:#17243a;border-radius:10px;overflow-wrap:anywhere">Your search query will appear here.</div>
                                       <div style="min-height:220px;margin-top:14px;display:flex;align-items:center;justify-content:center;background:#080e18;border-radius:14px;overflow:hidden">
                                         <img id="adultFallbackResult" style="display:none;max-width:100%;max-height:70vh;object-fit:contain">
                                         <video id="adultVideoResult" controls playsinline loop style="display:none;max-width:100%;max-height:70vh"></video>
+                                      </div>
+                                      <div style="display:flex;gap:10px;margin-top:10px">
+                                        <button id="adultPrevious" style="flex:1;padding:14px">← Previous GIF</button>
+                                        <button id="adultNext" style="flex:1;padding:14px">Next GIF →</button>
                                       </div>
                                       <div id="adultGate" style="position:fixed;inset:0;z-index:100000;background:#000e;display:flex;align-items:center;justify-content:center;padding:20px"><div style="max-width:400px;background:#17243a;border:1px solid #52617a;border-radius:18px;padding:22px"><h2>Только 18+</h2><p>Подтверди, что тебе исполнилось 18 лет.</p><button id="adultConfirm" style="width:100%;padding:14px;background:#d9ad55;color:#172033">Мне есть 18 лет</button></div></div>
                                     `;
@@ -1513,58 +1517,61 @@ class MainActivity : Activity() {
                                       if (bubaMode) {
                                         const performer = choose(performers);
                                         const category = Math.random() < 0.55 ? choose(sexPoses) : choose(videoFormats);
-                                        prompt = '"'+performer+'" '+category;
+                                        prompt = '"'+performer+'" '+category+', adult performer';
                                       } else {
                                         const ageBand = $('adultAge').value;
                                         let age = 21 + Math.floor(Math.random()*40);
                                         if (ageBand !== 'random') { const p=ageBand.split('–').map(Number); age=p[0]+Math.floor(Math.random()*(p[1]-p[0]+1)); }
-                                        const pick = (id, fallback) => { const v=$(id).value; return (!v || v.startsWith('Люб') || v==='Любая случайная') ? fallback : v; };
-                                        prompt = 'adult woman, '+pick('adultRace',choose(['European','African','East Asian','South Asian','Latina','Middle Eastern','mixed ethnicity']))+', '+age+' years old, '+pick('adultPose',choose(['missionary','cowgirl','reverse cowgirl','doggy style','spooning','standing','side-by-side']))+', '+choose(['modern bedroom','luxury hotel suite','sunlit apartment','private villa','studio apartment'])+', '+choose(['slim','athletic','curvy','petite','average build'])+' body type, '+choose(['long brunette hair','blonde waves','black straight hair','red curls','short bob'])+', '+choose(['natural round','teardrop','soft natural'])+' breast shape, '+pick('adultBreast',choose(['small','medium','large','very large']))+' breasts';
+                                        const selected=(id, fallback)=>{const v=$(id).value;return (!v||v.startsWith('any '))?fallback:v;};
+                                        prompt = 'adult woman, '+selected('adultRace',choose(['European','African','East Asian','South Asian','Latina','Middle Eastern','Mixed ethnicity']))+', '+age+' years old, '+selected('adultPose',choose(['missionary','cowgirl','reverse cowgirl','doggy style','spooning','standing','side-by-side']))+', '+choose(['modern bedroom','luxury hotel suite','sunlit apartment','private villa','studio apartment'])+', '+choose(['slim','athletic','curvy','petite','average build'])+' body type, '+choose(['long brunette hair','blonde waves','black straight hair','red curls','short bob'])+', '+choose(['natural round','teardrop','soft natural'])+' breast shape, '+selected('adultBreast',choose(['small','medium','large','very large']))+' breasts';
                                       }
                                       bubaMode = false;
-                                      const domain=mode==='gif'?'redgifs.com':choose(sites);
+                                      const domain='redgifs.com';
                                       $('adultPrompt').textContent=prompt+' · site: '+domain;
                                       $('adultStatus').textContent='Открываю поиск на '+domain+'…';
                                       const query=prompt;
                                       const requestId=(window.__adultReq=(window.__adultReq||0)+1);
                                       const result=$('adultFallbackResult');
                                       const video=$('adultVideoResult');
-                                      let mediaCandidates=[], mediaIndex=0, mediaTimer=null;
-                                      const clearMedia=()=>{clearTimeout(mediaTimer);result.onload=null;result.onerror=null;video.onerror=null;video.onloadeddata=null;result.style.display='none';video.style.display='none';result.removeAttribute('src');video.pause();video.removeAttribute('src');video.load();};
-                                      clearMedia(); mediaCandidates=[]; mediaIndex=0;
-                                      const tryNextMedia=()=>{
-                                        clearTimeout(mediaTimer);
-                                        if(mediaIndex>=mediaCandidates.length){
-                                          $('adultStatus').textContent='На этом сайте GIF не найден. Проверяю следующий источник…';
-                                          if(mode==='gif' && window.AlbionBridge && window.AlbionBridge.advanceAdultSearch) window.AlbionBridge.advanceAdultSearch(requestId);
-                                          else $('adultStatus').textContent='Ссылки найдены, но не загрузились. Нажми «дрочить!» для нового поиска.';
-                                          return;
-                                        }
-                                        const url=mediaCandidates[mediaIndex++];
-                                        clearMedia();
+                                      let mediaCandidates=[], mediaIndex=-1;
+                                      const showCandidate=(index)=>{
+                                        if(index<0||index>=mediaCandidates.length)return;
+                                        mediaIndex=index;
+                                        const url=mediaCandidates[index];
+                                        result.onload=null;result.onerror=null;video.onerror=null;video.onloadeddata=null;
+                                        result.style.display='none';video.style.display='none';
+                                        result.removeAttribute('src');video.pause();video.removeAttribute('src');video.load();
                                         const isVideo=/\.(?:mp4|webm)(?:[?#]|$)/i.test(url);
-                                        const isGif=/\.gif(?:[?#]|$)/i.test(url);
-                                        $('adultStatus').textContent='Проверяю файл '+mediaIndex+' из '+mediaCandidates.length+'…';
-                                        if(isVideo){video.onloadeddata=()=>{$('adultStatus').textContent='Анимация загружена';video.play().catch(()=>{});};video.onerror=tryNextMedia;video.src=url;video.style.display='block';}
-                                        else {result.onload=()=>{$('adultStatus').textContent=(isGif?'GIF загружен':'Фото загружено');};result.onerror=tryNextMedia;result.src=url;result.style.display='block';}
-                                        mediaTimer=setTimeout(tryNextMedia,12000);
+                                        if(isVideo){
+                                          video.onloadeddata=()=>{$('adultStatus').textContent='GIF/video '+(mediaIndex+1)+' of '+mediaCandidates.length+' loaded. Playback will not auto-advance.';video.play().catch(()=>{});};
+                                          video.onerror=()=>{$('adultStatus').textContent='This media file could not be played. Use Next GIF or Previous GIF.';};
+                                          video.src=url;video.style.display='block';video.load();
+                                        }else{
+                                          result.onload=()=>{$('adultStatus').textContent='Image '+(mediaIndex+1)+' of '+mediaCandidates.length+' loaded.';};
+                                          result.onerror=()=>{$('adultStatus').textContent='This media file could not be loaded. Use Next GIF or Previous GIF.';};
+                                          result.src=url;result.style.display='block';
+                                        }
+                                        $('adultPrevious').disabled=mediaIndex<=0;
+                                        $('adultNext').disabled=mediaIndex>=mediaCandidates.length-1;
                                       };
+                                      const navigateCandidate=(step)=>{
+                                        const target=mediaIndex+step;
+                                        if(target>=0&&target<mediaCandidates.length)showCandidate(target);
+                                      };
+                                      $('adultPrevious').onclick=()=>navigateCandidate(-1);
+                                      $('adultNext').onclick=()=>navigateCandidate(1);
                                       window.__albionGoogleImageResult=function(url,returnedId){
                                         if(returnedId!==requestId)return;
-                                        if(!url){
-                                          $('adultStatus').textContent='На этом сайте GIF не найден. Проверяю следующий источник…';
-                                          if(mode==='gif' && window.AlbionBridge && window.AlbionBridge.advanceAdultSearch) window.AlbionBridge.advanceAdultSearch(requestId);
-                                          else $('adultStatus').textContent='Подходящий файл не найден. Попробуй ещё раз.';
-                                          return;
-                                        }
-                                        mediaCandidates=[url];mediaIndex=0;tryNextMedia();
+                                        mediaCandidates=url?[url]:[];
+                                        if(!mediaCandidates.length){$('adultStatus').textContent='No direct media file found. Change filters or search again.';return;}
+                                        showCandidate(0);
                                       };
                                       window.__albionGoogleImageCandidates=function(json,returnedId){
                                         if(returnedId!==requestId)return;
                                         try{mediaCandidates=JSON.parse(json)||[];}catch(e){mediaCandidates=[];}
-                                        mediaIndex=0;
-                                        if(!mediaCandidates.length){$('adultStatus').textContent='Поиск не вернул прямых ссылок на файлы.';return;}
-                                        tryNextMedia();
+                                        mediaCandidates=mediaCandidates.filter(url=>typeof url==='string'&&/^https:\/\//i.test(url));
+                                        if(!mediaCandidates.length){$('adultStatus').textContent='No playable GIF results. Change filters or search again.';return;}
+                                        showCandidate(0);
                                       };
                                       if(window.AlbionBridge && window.AlbionBridge.searchGoogleImage) window.AlbionBridge.searchGoogleImage('ALBION_ADULT|'+domain+'|'+query,mode,requestId);
                                       else { $('adultStatus').textContent='Поиск недоступен: Android-мост не подключён.'; }
