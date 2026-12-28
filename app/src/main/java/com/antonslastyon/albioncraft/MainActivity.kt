@@ -1253,7 +1253,7 @@ class MainActivity : Activity() {
                             window.__albionPendingPage=$safePage;
                             if (typeof window.__albionShowPage === 'function') {
                                 window.__albionShowPage($safePage);
-                            } else if ($safePage === '"image"') {
+                            } else if ($safePage === 'image') {
                                 const imagePage = document.getElementById('albionRandomImagePage');
                                 if (imagePage) {
                                     document.querySelectorAll('body > *').forEach(el => {
