@@ -101,8 +101,7 @@ class MainActivity : Activity() {
                 val completeQuery = q.replace(Regex("\\s+"), " ").trim()
                 val siteQuery = if (domain != null) "site:$domain $completeQuery" else completeQuery
                 val url = if (adultSearch) {
-                    // Use Google Images as an alternate provider; extract its visible image candidates
-                    // in the hidden WebView, then show one selected result in the app's image/GIF panel.
+                    // Search through Bing Images; original media URLs are read from result metadata.
                     val searchEncoded = java.net.URLEncoder.encode(siteQuery, "UTF-8")
                     // Bing Images exposes original image URLs in the stable a.iusc[m] metadata.
                     // Its animated-GIF filter narrows results before extraction.
@@ -157,11 +156,13 @@ class MainActivity : Activity() {
                 } catch(e) {}
               };
               const parseMeta = anchor => {
-                try {
-                  const raw = anchor.getAttribute('m');
-                  if (!raw) return null;
-                  return JSON.parse(raw);
-                } catch(e) { return null; }
+                const raw = anchor.getAttribute('m') || anchor.getAttribute('data-m') || anchor.getAttribute('data-bm');
+                if (!raw) return null;
+                try { return JSON.parse(raw); }
+                catch(e) {
+                  try { return JSON.parse(decodeURIComponent(raw)); }
+                  catch(e2) { return null; }
+                }
               };
               const isNudeVista = /(^|\.)nudevista\.com$/i.test(location.hostname);
               if (isNudeVista) {
@@ -242,7 +243,7 @@ class MainActivity : Activity() {
               const originals = Array.from(new Set(originalMedia));
               const filtered = type === 'gif'
                 // Bing's URL filter already requests Animated GIFs; murl is the original media URL.
-                ? (originals.length ? originals : unique.filter(u => /\\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u)))
+                ? (originals.length ? originals : unique.filter(u => /\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u)))
                 : type === 'video'
                   ? unique.filter(u => /\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
                   : (originals.length ? originals : unique.filter(u => !/\.(?:js|css|json|xml|html?)(?:[?#]|$)/i.test(u)));
