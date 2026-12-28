@@ -32,24 +32,35 @@ class MainActivity : Activity() {
     private fun startGoogleImageSearch(query: String, mediaType: String, requestId: Int) {
         runOnUiThread {
             activeGoogleSearchRequest = requestId
-            val nudeVistaSearch = query.startsWith("NUDEVISTA:")
-            activeMediaType = if (nudeVistaSearch) "image" else mediaType
+            val adultSearch = query.startsWith("ALBION_ADULT|")
+            activeMediaType = mediaType
             googleSearchAttempt = 0
             try {
                 googleSearchWebView.stopLoading()
-                val rawQuery = if (nudeVistaSearch) query.removePrefix("NUDEVISTA:") else query
-                val q = if (rawQuery.isBlank()) "random" else rawQuery.take(120)
+                val parts = if (adultSearch) query.split("|", limit = 3) else emptyList()
+                val sourceDomain = if (adultSearch && parts.size >= 3) parts[1] else ""
+                val rawQuery = if (adultSearch && parts.size >= 3) parts[2] else query
+                val q = if (rawQuery.isBlank()) "random" else rawQuery.take(180)
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
-                val url = if (nudeVistaSearch) {
-                    "https://www.nudevista.com/?q=" + encoded + "&s=" + if (mediaType == "image") "p" else "t"
+                val url = if (adultSearch) {
+                    val siteQuery = if (sourceDomain.isNotBlank()) "$q site:$sourceDomain" else q
+                    val searchEncoded = java.net.URLEncoder.encode(
+                        if (mediaType == "gif") "$siteQuery animated gif" else siteQuery,
+                        "UTF-8"
+                    )
+                    when (mediaType) {
+                        "video" -> "https://www.bing.com/videos/search?q=$searchEncoded&adlt=off"
+                        "gif" -> "https://www.bing.com/images/search?q=$searchEncoded&adlt=off&qft=%2Bfilterui%3Aphoto-animatedgif"
+                        else -> "https://www.bing.com/images/search?q=$searchEncoded&adlt=off"
+                    }
                 } else when (mediaType) {
                     "gif" -> {
                         activeGifQuery = q
                         gifSearchSourceIndex = 0
                         gifSearchUrl(q, gifSearchSourceIndex)
                     }
-                    "video" -> "https://www.youtube.com/results?search_query=" + encoded
-                    else -> "https://www.bing.com/images/search?q=" + encoded
+                    "video" -> "https://www.youtube.com/results?search_query=$encoded"
+                    else -> "https://www.bing.com/images/search?q=$encoded"
                 }
                 googleSearchWebView.loadUrl(url)
             } catch (_: Exception) {
@@ -74,60 +85,74 @@ class MainActivity : Activity() {
         val script = """
             (function(){
               const type = window.__albionMediaType || 'image';
-              let urls = [];
+              const found = [];
+              const add = value => {
+                if (!value || typeof value !== 'string') return;
+                try {
+                  const u = new URL(value, location.href);
+                  if (u.protocol !== 'https:' && u.protocol !== 'http:') return;
+                  if (/logo|avatar|sprite|placeholder|favicon|bing\.com\/th\?|googlelogo/i.test(u.href)) return;
+                  found.push(u.href);
+                } catch(e) {}
+              };
+              const parseMeta = anchor => {
+                try {
+                  const raw = anchor.getAttribute('m');
+                  if (!raw) return null;
+                  return JSON.parse(raw);
+                } catch(e) { return null; }
+              };
               if (type === 'video') {
-                urls = Array.from(document.querySelectorAll('a[href]')).map(a => {
+                document.querySelectorAll('a[href]').forEach(a => {
                   try {
-                    let u = new URL(a.href, location.href);
-                    if (u.hostname.includes('youtube.com') && (u.pathname === '/watch' || u.pathname === '/shorts/')) {
+                    const u = new URL(a.href, location.href);
+                    if (u.hostname.includes('youtube.com') && (u.pathname === '/watch' || u.pathname.startsWith('/shorts/'))) {
                       const id = u.searchParams.get('v') || u.pathname.split('/').filter(Boolean).pop();
-                      return id ? 'https://www.youtube.com/watch?v=' + id : '';
+                      if (id) found.push('https://www.youtube.com/watch?v=' + id);
+                      return;
                     }
-                    if (u.hostname === 'youtu.be') return 'https://www.youtube.com/watch?v=' + u.pathname.slice(1);
-                    return '';
-                  } catch(e) { return ''; }
-                }).filter(Boolean);
-                if (!urls.length && window.ytInitialData) {
-                  const walk = o => {
-                    if (!o || typeof o !== 'object') return;
-                    if (o.videoId) urls.push('https://www.youtube.com/watch?v=' + o.videoId);
-                    Object.keys(o).forEach(k => walk(o[k]));
-                  };
-                  walk(window.ytInitialData);
-                }
-              } else if (type === 'gif') {
-                const media = [];
-                const allowed = u => /media\d*\.(?:tenor|giphy)\.com|media\.tenor\.com|media\.giphy\.com/i.test(u);
-                document.querySelectorAll('video').forEach(v => {
-                  [v.currentSrc, v.src, ...Array.from(v.querySelectorAll('source')).map(x => x.src)]
-                    .filter(u => u && allowed(u) && /\.(?:mp4|webm)(?:[?#]|$)/i.test(u))
-                    .forEach(u => media.push(u));
+                    if (u.hostname === 'youtu.be') {
+                      found.push('https://www.youtube.com/watch?v=' + u.pathname.slice(1));
+                      return;
+                    }
+                    if (a.matches('a.mc_vtvc, a[data-bm], a.videopreview, a[href*="watch"]')) add(u.href);
+                  } catch(e) {}
                 });
-                document.querySelectorAll('img,source').forEach(el => {
-                  [el.currentSrc, el.src, el.getAttribute('data-src'), el.getAttribute('data-original'),
-                    el.getAttribute('data-image'), el.getAttribute('srcset')]
-                    .filter(Boolean).forEach(raw => {
-                      String(raw).split(',').forEach(part => {
-                        const u = part.trim().split(/\s+/)[0];
-                        if (allowed(u) && /\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u)) media.push(u);
-                      });
-                    });
+                document.querySelectorAll('video, source').forEach(el => {
+                  add(el.currentSrc || el.src || el.getAttribute('src'));
                 });
                 const html = document.documentElement ? document.documentElement.innerHTML : '';
-                const matches = html.match(/https?:\/\/[^"'\\s<>]+?\.(?:mp4|webm|gif|webp)(?:\?[^"'\\s<>]*)?/gi) || [];
-                urls = media.concat(matches.map(u => u.replace(/\\\//g, '/')))
-                  .filter(u => allowed(u) && !/sprite|avatar|logo|preview-placeholder/i.test(u));
+                (html.match(/https?:\\/\\/[^"'\\s<>]+?\\.(?:mp4|webm)(?:\\?[^"'\\s<>]*)?/gi) || []).forEach(add);
               } else {
-                const candidates = Array.from(document.querySelectorAll('img, a[href]')).map(el => {
-                  if (el.tagName === 'A') return el.href || '';
-                  return el.currentSrc || el.src || el.getAttribute('data-src') || el.getAttribute('data-original') || '';
+                document.querySelectorAll('a.iusc').forEach(a => {
+                  const m = parseMeta(a);
+                  if (m) add(m.murl || m.mediaUrl || m.turl);
                 });
-                urls = candidates.filter(u => /^https:\/\//i.test(u) &&
-                  /\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(u) &&
-                  !/logo|icon|avatar|profile|googlelogo|sprite/i.test(u));
-                urls = urls.concat(Array.from(document.querySelectorAll('img.mimg')).map(i => i.src).filter(Boolean));
+                document.querySelectorAll('img.mimg').forEach(img => {
+                  const anchor = img.closest('a.iusc');
+                  const m = anchor ? parseMeta(anchor) : null;
+                  if (m && m.murl) add(m.murl);
+                  else add(img.getAttribute('data-src') || img.getAttribute('src'));
+                });
+                document.querySelectorAll('video, source').forEach(el => {
+                  add(el.currentSrc || el.src || el.getAttribute('src'));
+                });
+                document.querySelectorAll('img, source').forEach(el => {
+                  add(el.currentSrc || el.src || el.getAttribute('data-src') ||
+                      el.getAttribute('data-original') || el.getAttribute('data-image'));
+                });
+                const html = document.documentElement ? document.documentElement.innerHTML : '';
+                (html.match(/https?:\\/\\/[^"'\\s<>]+?\\.(?:jpe?g|png|webp|avif|gif|mp4|webm)(?:\\?[^"'\\s<>]*)?/gi) || []).forEach(add);
               }
-              GoogleImageBridge.onCandidates(JSON.stringify(Array.from(new Set(urls))));
+              const unique = Array.from(new Set(found));
+              const filtered = type === 'gif'
+                ? unique.filter(u => /\\.(?:gif|webp|mp4|webm)(?:[?#]|$)/i.test(u))
+                : type === 'video'
+                  ? unique.filter(u => /youtube\\.com\\/watch|youtu\\.be|\\.(?:mp4|webm)(?:[?#]|$)/i.test(u) ||
+                      !/bing\\.com|microsoft\\.com|google\\.com/i.test(new URL(u).hostname))
+                  : unique.filter(u => /\\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(u) ||
+                      !/bing\\.com|microsoft\\.com|google\\.com/i.test(new URL(u).hostname));
+              GoogleImageBridge.onCandidates(JSON.stringify(filtered.slice(0, 100)));
             })();
         """.trimIndent()
         view.evaluateJavascript(script, null)
@@ -181,6 +206,37 @@ class MainActivity : Activity() {
     inner class AlbionBridge {
         @JavascriptInterface fun searchGoogleImage(query: String, mediaType: String, requestId: Int) {
             startGoogleImageSearch(query, mediaType, requestId)
+        }
+
+        @JavascriptInterface fun openExternalUrl(url: String) {
+            runOnUiThread {
+                try {
+                    val uri = android.net.Uri.parse(url)
+                    if (uri.scheme != "https" && uri.scheme != "http") return@runOnUiThread
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                } catch (_: Exception) {
+                    android.widget.Toast.makeText(this@MainActivity, "Не удалось открыть источник", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface fun openTorUrl(url: String) {
+            runOnUiThread {
+                try {
+                    val uri = android.net.Uri.parse(url)
+                    if (uri.scheme != "https" || uri.host?.lowercase()?.endsWith(".onion") != true) {
+                        webView.evaluateJavascript("window.__albionTorStatus('Нужен HTTPS-адрес .onion')", null)
+                        return@runOnUiThread
+                    }
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                        .setPackage("org.torproject.torbrowser")
+                    startActivity(intent)
+                    webView.evaluateJavascript("window.__albionTorStatus('Адрес открыт в Tor Browser')", null)
+                } catch (_: Exception) {
+                    webView.evaluateJavascript("window.__albionTorStatus('Tor Browser не найден. Установи официальный Tor Browser для Android и повтори попытку.')", null)
+                    android.widget.Toast.makeText(this@MainActivity, "Установи Tor Browser для Android", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
         }
 
         @JavascriptInterface fun setPlayer(id: String, name: String, server: String) {
@@ -676,11 +732,23 @@ class MainActivity : Activity() {
             const imagePage = document.createElement('section');
             imagePage.id = 'albionRandomImagePage';
             imagePage.style.cssText = 'display:none;max-width:900px;margin:18px auto;padding:16px;color:#eef3ff';
-            imagePage.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайный контент</h2><button id="albionRandomRefresh">Найти</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="5" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;gap:3px;font-size:11px;color:#aab8cc"><span>Лайт</span><span>Мрачное</span><span>Хоррор</span><span>Экстрим</span><span>18+ мягко</span><span>18+ смело</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionMediaControls" style="display:none;margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.06)"><div style="font-weight:700;margin-bottom:10px">Настройки 18+</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            imagePage.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px"><h2 style="margin:0">Случайный контент</h2><button id="albionRandomRefresh">Найти</button></div><label for="albionImageLevel" style="display:block;margin:18px 0 8px">Уровень: <b id="albionImageLevelText">Лайт</b></label><input id="albionImageLevel" type="range" min="0" max="6" step="1" value="0" style="width:100%;accent-color:#e9bd62"><div style="display:flex;justify-content:space-between;gap:3px;font-size:10px;color:#aab8cc"><span>Лайт</span><span>Мрак</span><span>Хоррор</span><span>Экстрим</span><span>18+ мягко</span><span>18+ смело</span><span>Tor</span></div><label style="display:flex;gap:10px;align-items:center;margin:16px 0;color:#dce5f4"><input id="albionAgeCheck" type="checkbox" style="width:20px;height:20px"> Мне исполнилось 18 лет</label><div id="albionMediaControls" style="display:none;margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:rgba(255,255,255,.06)"><div style="font-weight:700;margin-bottom:10px">Настройки 18+</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
 <label style="display:block">Внешность / раса<select id="albionRace" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="European appearance">Европейская</option><option value="East Asian appearance">Восточноазиатская</option><option value="South Asian appearance">Южноазиатская</option><option value="African appearance">Африканская</option><option value="Latina appearance">Латиноамериканская</option><option value="Middle Eastern appearance">Ближневосточная</option><option value="Southeast Asian appearance">Юго-восточноазиатская</option><option value="mixed-heritage appearance">Смешанная внешность</option><option value="any ethnicity">Любая / случайная</option></select></label>
 <label style="display:block">Возраст<select id="albionAge" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="21-25 years old adult">21–25</option><option value="26-30 years old adult">26–30</option><option value="31-35 years old adult">31–35</option><option value="36-40 years old adult">36–40</option><option value="41-45 years old adult">41–45</option><option value="46-50 years old adult">46–50</option><option value="51+ years old adult">51+</option><option value="adult woman aged 21 or older, any adult age">Любой 21+</option></select></label>
 <label style="display:block">Поза / близость<select id="albionSexPose" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="sensual intimate embrace, fully consensual adult models">Чувственные объятия</option><option value="passionate kissing, consensual adult couple">Страстный поцелуй</option><option value="reclining close together on a bed, tasteful non-explicit pose">Лежат рядом на кровати</option><option value="close body contact in a romantic embrace, non-explicit">Тесные объятия</option><option value="sensual seated embrace, non-explicit adult pose">Объятия сидя</option><option value="standing face-to-face intimate pose, non-explicit">Стоя лицом друг к другу</option><option value="over-the-shoulder sensual pose, non-explicit">Поза через плечо</option><option value="any tasteful sensual adult pose">Случайная</option></select></label>
-<label style="display:block">Размер груди<select id="albionBreastSize" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="small natural breasts">Небольшая</option><option value="medium natural breasts">Средняя</option><option value="large breasts">Большая</option><option value="very large breasts">Очень большая</option><option value="any natural breast size">Любой</option></select></label></div><div style="margin:14px 0 8px;font-weight:600">Формат</div><div style="display:flex;gap:8px"><button type="button" class="albionMediaMode active" data-mode="image" style="flex:1">Фото</button><button type="button" class="albionMediaMode" data-mode="gif" style="flex:1">GIF</button><button type="button" class="albionMediaMode" data-mode="video" style="flex:1">Видео</button></div><div style="font-size:12px;color:#aab8cc;margin-top:10px">Показывается один случайный результат прямо в этой вкладке.</div></div><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Найти».</div><div style="margin:10px 0 14px;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)"><div style="font-size:12px;color:#aab8cc;margin-bottom:6px">Поисковый запрос</div><div id="albionGeneratedQuery" style="font-size:14px;line-height:1.45;overflow-wrap:anywhere;color:#eef3ff">Появится после нажатия «Найти»</div></div><div id="albionPhotoFrame" style="width:100%;min-height:260px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden"><img id="albionRandomImage" alt="Случайный контент" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain"><iframe id="albionRandomVideo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="display:none;width:100%;aspect-ratio:16/9;border:0"></iframe><video id="albionRandomClip" playsinline muted loop controls style="display:none;width:100%;max-height:78vh;background:#000"></video></div><div id="albionAdultModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:22px"><div style="width:100%;max-width:420px;background:#17243a;border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:22px;box-shadow:0 20px 60px #000"><h2 style="margin:0 0 12px">Раздел 18+</h2><p style="color:#c2ccda">Подтверди, что тебе исполнилось 18 лет. Здесь доступны только легальные материалы с совершеннолетними участниками.</p><div style="display:flex;gap:10px;margin-top:20px"><button id="albionAdultCancel" style="flex:1">Отмена</button><button id="albionAdultConfirm" style="flex:1">Мне 18+</button></div></div></div><div style="font-size:11px;color:#8998ad;margin-top:10px">Для GIF используется поиск анимированных изображений, для видео — видеорезультаты Google. Доступность зависит от источника и сети.</div></section>`;
+<label style="display:block">Размер груди<select id="albionBreastSize" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="small natural breasts">Небольшая</option><option value="medium natural breasts">Средняя</option><option value="large breasts">Большая</option><option value="very large breasts">Очень большая</option><option value="any natural breast size">Любой</option></select></label></div>
+<div style="margin:14px 0 8px;font-weight:700">Каталог моделей · сортировка по популярности</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<label style="display:block">Поиск по имени<input id="albionModelSearch" type="search" placeholder="Имя модели" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff;box-sizing:border-box"></label>
+<label style="display:block">Страна<select id="albionModelCountry" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="">Все страны</option></select></label>
+<label style="display:block;grid-column:1/-1">Модель<select id="albionModelSelect" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff"><option value="__random__">Случайная модель</option></select></label>
+<button type="button" id="albionRandomModel" style="grid-column:1/-1">🎲 Выбрать случайную модель</button>
+<div id="albionModelInfo" style="grid-column:1/-1;font-size:12px;color:#aab8cc">Модель будет выбрана случайно при каждом поиске.</div>
+<label style="display:block;grid-column:1/-1">Сайт-источник<select id="albionAdultSource" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:10px;background:#17243a;color:#fff">
+<option value="pornhub.com">Pornhub</option><option value="xvideos.com">XVideos</option><option value="xhamster.com">xHamster</option><option value="xnxx.com">XNXX</option><option value="redgifs.com">RedGIFs</option><option value="eporner.com">Eporner</option><option value="spankbang.com">SpankBang</option><option value="youporn.com">YouPorn</option><option value="giphy.com">GIPHY</option><option value="tenor.com">Tenor</option>
+</select></label>
+</div>
+<div style="margin:14px 0 8px;font-weight:600">Формат</div><div style="display:flex;gap:8px"><button type="button" class="albionMediaMode active" data-mode="image" style="flex:1">Фото</button><button type="button" class="albionMediaMode" data-mode="gif" style="flex:1">GIF</button><button type="button" class="albionMediaMode" data-mode="video" style="flex:1">Видео</button></div><div style="font-size:12px;color:#aab8cc;margin-top:10px">Показывается один случайный результат прямо в этой вкладке.</div></div><div id="albionTorControls" style="display:none;margin:14px 0;padding:14px;border:1px solid rgba(140,110,220,.45);border-radius:16px;background:rgba(80,60,130,.14)"><div style="font-weight:700;margin-bottom:8px">Tor / Deep Web</div><p style="font-size:12px;color:#c5c3dc;margin:0 0 10px">Откроет введённый публичный .onion-адрес во внешнем Tor Browser. Сам Albion Craft не подключается к Tor напрямую.</p><input id="albionOnionUrl" type="url" placeholder="https://адрес.onion/" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:#17243a;color:#fff;border:1px solid #52617a"><button id="albionOpenTor" style="width:100%;margin-top:10px">Открыть в Tor Browser</button><div id="albionTorStatus" style="font-size:12px;color:#c5c3dc;margin-top:8px">Установи официальный Tor Browser для Android.</div></div><div id="albionRandomStatus" role="status" style="color:#aab8cc;margin:14px 0">Выбери уровень и нажми «Найти».</div><div style="margin:10px 0 14px;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)"><div style="font-size:12px;color:#aab8cc;margin-bottom:6px">Поисковый запрос</div><div id="albionGeneratedQuery" style="font-size:14px;line-height:1.45;overflow-wrap:anywhere;color:#eef3ff">Появится после нажатия «Найти»</div></div><button id="albionOpenSource" style="display:none;margin:8px 0;padding:10px 14px">Открыть источник</button><div id="albionPhotoFrame" style="width:100%;min-height:260px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden"><img id="albionRandomImage" alt="Случайный контент" referrerpolicy="no-referrer" style="display:none;width:100%;height:auto;max-height:78vh;object-fit:contain"><iframe id="albionRandomVideo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="display:none;width:100%;aspect-ratio:16/9;border:0"></iframe><video id="albionRandomClip" playsinline muted loop controls style="display:none;width:100%;max-height:78vh;background:#000"></video></div><div id="albionAdultModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.82);align-items:center;justify-content:center;padding:22px"><div style="width:100%;max-width:420px;background:#17243a;border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:22px;box-shadow:0 20px 60px #000"><h2 style="margin:0 0 12px">Раздел 18+</h2><p style="color:#c2ccda">Подтверди, что тебе исполнилось 18 лет. Здесь доступны только легальные материалы с совершеннолетними участниками.</p><div style="display:flex;gap:10px;margin-top:20px"><button id="albionAdultCancel" style="flex:1">Отмена</button><button id="albionAdultConfirm" style="flex:1">Мне 18+</button></div></div></div><div style="font-size:11px;color:#8998ad;margin-top:10px">Для GIF используется поиск анимированных изображений, для видео — видеорезультаты Google. Доступность зависит от источника и сети.</div></section>`;
             document.body.appendChild(imagePage);
             const imageButton=imagePage.querySelector('#albionRandomRefresh');
             const imageEl=imagePage.querySelector('#albionRandomImage');
@@ -696,6 +764,18 @@ class MainActivity : Activity() {
             const ageSelect=imagePage.querySelector('#albionAge');
             const poseSelect=imagePage.querySelector('#albionSexPose');
             const breastSelect=imagePage.querySelector('#albionBreastSize');
+            const performerSearch=imagePage.querySelector('#albionModelSearch');
+            const performerCountry=imagePage.querySelector('#albionModelCountry');
+            const performerSelect=imagePage.querySelector('#albionModelSelect');
+            const performerInfo=imagePage.querySelector('#albionModelInfo');
+            const randomPerformerButton=imagePage.querySelector('#albionRandomModel');
+            const adultSource=imagePage.querySelector('#albionAdultSource');
+            const torControls=imagePage.querySelector('#albionTorControls');
+            const onionUrl=imagePage.querySelector('#albionOnionUrl');
+            const torStatus=imagePage.querySelector('#albionTorStatus');
+            const openTorButton=imagePage.querySelector('#albionOpenTor');
+            const openSourceButton=imagePage.querySelector('#albionOpenSource');
+            let lastExternalUrl='';
             let mediaMode='image',imageRequest=0,imageTimeout=null,adultAllowed=false;
 
             const imageThemes=[
@@ -704,7 +784,8 @@ class MainActivity : Activity() {
               {name:'Хоррор',query:'horror creature makeup photography'},
               {name:'Экстрим',query:'dark surreal horror art photography'},
               {name:'18+ мягко',query:''},
-              {name:'18+ смело',query:''}
+              {name:'18+ смело',query:''},
+              {name:'Tor / Deep Web',query:''}
             ];
             const randomFrom=a=>a[Math.floor(Math.random()*a.length)];
             const makeDictionary=(a,b,c)=>{const out=[];for(const x of a)for(const y of b)for(const z of c){out.push(x+' '+y+' '+z);if(out.length===1000)return out;}return out;};
@@ -717,6 +798,54 @@ class MainActivity : Activity() {
             const hairDictionary=makeDictionary(['long','shoulder-length','short','chin-length','waist-length','cropped','medium-length','very long','layered','asymmetrical'],['black','dark brown','chestnut','blonde','platinum blonde','auburn','red','silver','copper','dark brown with highlights'],['straight hairstyle','loose waves','natural curls','soft curls','braided hairstyle','sleek bob','messy bun','high ponytail','pixie cut','layered hairstyle']);
             const breastShapeDictionary=makeDictionary(['natural','rounded','teardrop','wide-set','close-set','asymmetric','projected','shallow','full','soft'],['balanced shape','gentle slope','natural contour','subtle cleavage','wide spacing','close spacing','soft contour','rounded contour','natural profile','proportional shape'],['adult anatomy','natural appearance','realistic anatomy','non-augmented appearance','glamour photography styling','editorial portrait styling','natural body proportions','realistic body shape','adult model appearance','tasteful boudoir styling']);
             const breastSizeDictionary=makeDictionary(['small','medium','full','large','very full','petite','moderately full','naturally full','subtle','prominent'],['natural bust','adult bust','proportional bust','balanced bust','soft silhouette','curvy silhouette','glamour silhouette','natural proportions','realistic proportions','editorial styling'],['adult woman','adult model','adult portrait subject','glamour model','fashion model','boudoir model','professional model','adult character','editorial subject','clearly adult']);
+            // Curated adult-performer catalog. Ranks are shown only where the 2025 public ranking gave an exact position.
+            const adultPerformers=[
+              {name:'Angela White',country:'Австралия',rank:2},
+              {name:'Violet Myers',country:'США',rank:3},
+              {name:'Bonnie Blue',country:'Великобритания',rank:4},
+              {name:'Lana Rhoades',country:'США',rank:5},
+              {name:'Lily Phillips',country:'Великобритания',rank:6},
+              {name:'Martina Smeraldi',country:'Италия',rank:18},
+              {name:'Blake Blossom',country:'США',rank:null},
+              {name:'Eva Elfie',country:'Россия',rank:null},
+              {name:'Jessica Sodi',country:'Мексика',rank:null},
+              {name:'Josephine Jackson',country:'Украина',rank:null},
+              {name:'Mia Malkova',country:'США',rank:null},
+              {name:'Rae Lil Black',country:'Япония',rank:null}
+            ];
+            const getFilteredPerformers=()=>{
+              const q=(performerSearch.value||'').trim().toLowerCase();
+              const country=performerCountry.value;
+              return adultPerformers.filter(p=>(!q||p.name.toLowerCase().includes(q))&&(!country||p.country===country))
+                .sort((a,b)=>(a.rank||999)-(b.rank||999)||a.name.localeCompare(b.name));
+            };
+            const renderPerformerOptions=()=>{
+              const previous=performerSelect.value||'__random__';
+              const countries=Array.from(new Set(adultPerformers.map(p=>p.country))).sort((a,b)=>a.localeCompare(b));
+              const selectedCountry=performerCountry.value;
+              if(performerCountry.options.length===1){
+                countries.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;performerCountry.appendChild(o);});
+              }
+              const list=getFilteredPerformers();
+              performerSelect.innerHTML='<option value="__random__">Случайная модель</option>'+
+                list.map(p=>'<option value="'+p.name.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'">'+p.name+' · '+p.country+(p.rank?' · #'+p.rank:'')+'</option>').join('');
+              performerSelect.value=list.some(p=>p.name===previous)?previous:'__random__';
+              const selected=list.find(p=>p.name===performerSelect.value);
+              performerInfo.textContent=selected
+                ? selected.name+' · '+selected.country+(selected.rank?' · место №'+selected.rank в рейтинге Pornhub за 2025 год':' · популярная модель из каталога')
+                : 'Случайная модель будет выбрана из текущего списка.';
+            };
+            renderPerformerOptions();
+            performerSearch.oninput=renderPerformerOptions;
+            performerCountry.onchange=renderPerformerOptions;
+            performerSelect.onchange=renderPerformerOptions;
+            randomPerformerButton.onclick=()=>{
+              const list=getFilteredPerformers();
+              if(!list.length){performerInfo.textContent='По этому фильтру моделей нет.';return;}
+              const p=list[Math.floor(Math.random()*list.length)];
+              performerSelect.value=p.name;
+              performerInfo.textContent='Выбрана случайно: '+p.name+' · '+p.country+(p.rank?' · рейтинг #'+p.rank:'');
+            };
             const generatedQuery=imagePage.querySelector('#albionGeneratedQuery');
             const setMediaMode=mode=>{
               mediaMode=mode;
@@ -725,22 +854,29 @@ class MainActivity : Activity() {
             imagePage.querySelectorAll('.albionMediaMode').forEach(b=>b.onclick=()=>setMediaMode(b.dataset.mode));
             ageCheck.onchange=()=>{
               if(ageCheck.checked&&!adultAllowed){adultModal.style.display='flex';}
-              else if(!ageCheck.checked){adultAllowed=false;adultControls.style.display='none';imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;}
+              else if(!ageCheck.checked){
+                adultAllowed=false;adultControls.style.display='none';torControls.style.display='none';
+                imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;
+              }
             };
-            imagePage.querySelector('#albionAdultCancel').onclick=()=>{adultModal.style.display='none';ageCheck.checked=false;adultAllowed=false;};
-            imagePage.querySelector('#albionAdultConfirm').onclick=()=>{adultModal.style.display='none';adultAllowed=true;adultControls.style.display='block';imageLevel.value='4';imageLevelText.textContent='18+ мягко';};
+            imagePage.querySelector('#albionAdultCancel').onclick=()=>{adultModal.style.display='none';ageCheck.checked=false;adultAllowed=false;adultControls.style.display='none';torControls.style.display='none';};
+            imagePage.querySelector('#albionAdultConfirm').onclick=()=>{adultModal.style.display='none';adultAllowed=true;adultControls.style.display='block';torControls.style.display='none';imageLevel.value='4';imageLevelText.textContent='18+ мягко';};
             imageLevel.oninput=()=>{
               const n=Number(imageLevel.value);
-              if(n>=4&&!adultAllowed){imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;imageStatus.textContent='Для уровней 18+ подтверди возраст.';adultModal.style.display='flex';ageCheck.checked=true;return;}
+              if(n>=4&&!adultAllowed){
+                imageLevel.value='3';imageLevelText.textContent=imageThemes[3].name;
+                imageStatus.textContent='Для уровней 18+ и Tor подтверди возраст.';adultModal.style.display='flex';ageCheck.checked=true;return;
+              }
               imageLevelText.textContent=imageThemes[n].name;
-              adultControls.style.display=(n>=4&&adultAllowed)?'block':'none';
+              adultControls.style.display=(n>=4&&n<=5&&adultAllowed)?'block':'none';
+              torControls.style.display=(n===6&&adultAllowed)?'block':'none';
             };
 
             const adultSearchDictionary=[
-              'woman','couple','blonde','brunette','redhead','mature','young adult',
-              'romance','kiss','bedroom','hotel','shower',' lingerie','curvy',
-              'petite','athletic','natural','glamour','amateur','outdoor','tattoo',
-              'heels','dress','stockings','model','solo','passion','massage'
+              'adult woman','adult couple','blonde adult model','brunette adult model','redhead adult model',
+              'mature adult model','glamour model','romantic couple','bedroom photoshoot','fashion lingerie',
+              'curvy adult model','athletic adult model','natural look','tattooed adult model','heels and stockings',
+              'boudoir photography','professional adult model','solo portrait','cinematic glamour'
             ];
             const makeAdultSearchQuery=()=>{
               const pool=[...adultSearchDictionary];
@@ -750,45 +886,73 @@ class MainActivity : Activity() {
                 const index=Math.floor(Math.random()*pool.length);
                 words.push(pool.splice(index,1)[0].trim());
               }
-              // Случайные слова дополняются всеми выбранными пользователем параметрами.
-              const selected=[raceSelect.value,ageSelect.value,poseSelect.value,breastSelect.value]
+              const filtered=getFilteredPerformers();
+              const selected=performerSelect.value;
+              let performer='';
+              if(selected&&selected!=='__random__') performer=selected;
+              else if(filtered.length) performer=filtered[Math.floor(Math.random()*filtered.length)].name;
+              const chosen=[raceSelect.value,ageSelect.value,poseSelect.value,breastSelect.value]
                 .filter(Boolean).map(x=>String(x).trim()).filter(Boolean);
-              return [...selected,...words].join(' ');
+              return [...chosen,performer,...words].filter(Boolean).join(' ');
             };
+            openTorButton.onclick=()=>{
+              const raw=(onionUrl.value||'').trim();
+              try{
+                const u=new URL(raw);
+                if(u.protocol!=='https:'||!u.hostname.toLowerCase().endsWith('.onion')){
+                  torStatus.textContent='Нужен HTTPS-адрес публичного .onion-сайта.';
+                  return;
+                }
+                torStatus.textContent='Передаю адрес во внешний Tor Browser…';
+                if(window.AlbionBridge&&window.AlbionBridge.openTorUrl)window.AlbionBridge.openTorUrl(raw);
+                else torStatus.textContent='Открытие Tor недоступно в этой сборке.';
+              }catch(e){torStatus.textContent='Введи полный адрес вида https://адрес.onion/';}
+            };
+            window.__albionTorStatus=message=>{torStatus.textContent=String(message||'');};
             window.__albionGoogleImageResult=(url,requestId)=>{
               if(requestId!==imageRequest)return;
               if(imageTimeout)clearTimeout(imageTimeout);
-              if(!url){imageStatus.textContent='Не удалось найти результат. Попробуй ещё раз.';return;}
+              if(!url){imageStatus.textContent='Источник не вернул подходящий файл. Проверь сеть или выбери другой сайт.';return;}
               if(mediaMode==='video'){
                 const match=url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{6,})/);
-                if(!match){imageStatus.textContent='Не удалось получить воспроизводимый ролик. Повтори поиск.';return;}
-                videoEl.src='https://www.youtube-nocookie.com/embed/'+match[1]+'?playsinline=1&rel=0';
-                videoEl.style.display='block';
-                imageStatus.textContent='Видео найдено · нажми Play';
+                if(match){
+                  videoEl.src='https://www.youtube-nocookie.com/embed/'+match[1]+'?playsinline=1&rel=0';
+                  videoEl.style.display='block';
+                  imageStatus.textContent='Видео найдено · нажми Play';
+                }else{
+                  lastExternalUrl=url;
+                  openSourceButton.style.display='inline-flex';
+                  imageStatus.textContent='Найдено видео или страница источника. Нажми «Открыть источник».';
+                }
               }else if(mediaMode==='gif' && /\.(mp4|webm)([?#]|$)/i.test(url)){
-                clipEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Видео-анимация не поддерживается источником. Нажми «Найти» для другого результата.';};
+                clipEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Файл-анимация не загрузился. Попробуй другой источник.';};
                 clipEl.onloadeddata=()=>{if(requestId===imageRequest)imageStatus.textContent='Анимация загружена';};
-                clipEl.src=url; clipEl.loop=true; clipEl.muted=true; clipEl.autoplay=true; clipEl.controls=true; clipEl.playsInline=true;
-                clipEl.style.display='block';
-                clipEl.load();
+                clipEl.src=url;clipEl.loop=true;clipEl.muted=true;clipEl.autoplay=true;clipEl.controls=true;clipEl.playsInline=true;
+                clipEl.style.display='block';clipEl.load();
                 clipEl.play().then(()=>{if(requestId===imageRequest)imageStatus.textContent='Анимация воспроизводится';}).catch(()=>{if(requestId===imageRequest)imageStatus.textContent='Нажми Play для запуска анимации';});
               }else{
-                imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF загружен':'Фото загружено')+' · '+(Number(imageLevel.value)>=4?'18+':'выбранная тема');};
-                imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Файл не загрузился. Попробуй другой результат.';};
-                imageEl.src=url;
-                imageEl.style.display='block';
+                imageEl.onload=()=>{if(requestId===imageRequest)imageStatus.textContent=(mediaMode==='gif'?'GIF загружен':'Фото загружено')+' · источник: '+(adultSource.value||'поиск');};
+                imageEl.onerror=()=>{if(requestId===imageRequest)imageStatus.textContent='Прямая ссылка не загрузилась. Нажми «Найти» для другого результата.';};
+                imageEl.src=url;imageEl.style.display='block';
               }
+            };
+            openSourceButton.onclick=()=>{
+              if(lastExternalUrl&&window.AlbionBridge&&window.AlbionBridge.openExternalUrl)window.AlbionBridge.openExternalUrl(lastExternalUrl);
             };
             imageButton.onclick=()=>{
               const request=++imageRequest,n=Number(imageLevel.value);
               if(n>=4&&!adultAllowed){imageStatus.textContent='Подтверди возраст 18+.';adultModal.style.display='flex';return;}
+              if(n===6){imageStatus.textContent='Для Tor введи публичный .onion-адрес в отдельном поле и нажми кнопку Tor.';torControls.style.display='block';adultControls.style.display='none';return;}
               const query=n>=4?makeAdultSearchQuery():(imageThemes[n]||imageThemes[0]).query;
               const searchMode=n>=4?mediaMode:'image';
-              const searchQuery=n>=4?('NUDEVISTA:'+query):query;
-              imageEl.style.display='none';videoEl.style.display='none';videoEl.src='about:blank';clipEl.pause();clipEl.removeAttribute('src');clipEl.load();clipEl.style.display='none';imageEl.removeAttribute('src');
-              generatedQuery.textContent=query; imageStatus.textContent='Ищу один случайный результат по сформированному запросу…';
+              const searchQuery=n>=4?('ALBION_ADULT|'+adultSource.value+'|'+query):query;
+              imageEl.style.display='none';videoEl.style.display='none';videoEl.src='about:blank';
+              clipEl.pause();clipEl.removeAttribute('src');clipEl.load();clipEl.style.display='none';
+              openSourceButton.style.display='none';lastExternalUrl='';imageEl.removeAttribute('src');
+              generatedQuery.textContent=query;
+              imageStatus.textContent='Ищу на '+(n>=4?adultSource.options[adultSource.selectedIndex].text:'Bing Images')+'…';
               if(imageTimeout)clearTimeout(imageTimeout);
-              imageTimeout=setTimeout(()=>{if(request===imageRequest)imageStatus.textContent='Источник не ответил за 40 секунд. Попробуй ещё раз.';},40000);
+              imageTimeout=setTimeout(()=>{if(request===imageRequest)imageStatus.textContent='Источник не ответил за 30 секунд. Попробуй ещё раз или выбери другой сайт.';},30000);
               if(window.AlbionBridge&&window.AlbionBridge.searchGoogleImage)window.AlbionBridge.searchGoogleImage(searchQuery,searchMode,request);
               else imageStatus.textContent='Поиск недоступен в этой сборке.';
             };
@@ -971,7 +1135,18 @@ class MainActivity : Activity() {
                             if (requestId == activeGoogleSearchRequest && view != null) {
                                 extractGoogleImageCandidates(view, requestId)
                             }
-                        }, 4500)
+                        }, 1800)
+                    }
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    error: android.webkit.WebResourceError?
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true) {
+                        sendGoogleImageResult("", activeGoogleSearchRequest)
                     }
                 }
             }
