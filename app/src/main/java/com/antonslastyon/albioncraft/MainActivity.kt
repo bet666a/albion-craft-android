@@ -1251,26 +1251,83 @@ class MainActivity : Activity() {
                         val safePage = org.json.JSONObject.quote(page)
                         webView.evaluateJavascript("""
                             (function() {
-                                window.__albionPendingPage = $safePage;
+                                const page = $safePage;
+                                window.__albionPendingPage = page;
                                 let attempts = 0;
+                                function ensureImagePage() {
+                                    let imagePage = document.getElementById('albionRandomImagePage');
+                                    if (imagePage) return imagePage;
+                                    // Emergency standalone image screen: it does not depend on the
+                                    // calculator/killboard enhancement script having initialized.
+                                    imagePage = document.createElement('section');
+                                    imagePage.id = 'albionRandomImagePage';
+                                    imagePage.style.cssText = 'display:none;box-sizing:border-box;max-width:900px;margin:18px auto;padding:18px;color:#eef3ff;background:#101b2d;min-height:75vh;border-radius:18px';
+                                    imagePage.innerHTML =
+                                        '<h2 style="margin:0 0 8px">Картинка</h2>' +
+                                        '<p style="color:#aab8cc">Поиск изображений и GIF</p>' +
+                                        '<input id="albionFallbackQuery" type="search" placeholder="Что найти?" style="box-sizing:border-box;width:100%;padding:14px;border-radius:10px;background:#17243a;color:white;border:1px solid #52617a">' +
+                                        '<div style="display:flex;gap:8px;margin:10px 0"><button id="albionFallbackPhoto" style="flex:1;padding:13px">Фото</button><button id="albionFallbackGif" style="flex:1;padding:13px">GIF</button><button id="albionFallbackFind" style="flex:1;padding:13px;background:#d9ad55;color:#172033">Найти</button></div>' +
+                                        '<div id="albionFallbackStatus" style="margin:12px 0;color:#aab8cc">Введи запрос и нажми «Найти».</div>' +
+                                        '<div style="min-height:240px;display:flex;align-items:center;justify-content:center;background:#080e18;border-radius:14px;overflow:hidden"><img id="albionFallbackResult" style="display:none;max-width:100%;max-height:70vh;object-fit:contain"></div>';
+                                    document.body.appendChild(imagePage);
+                                    let mode = 'image', requestId = 0;
+                                    const input = imagePage.querySelector('#albionFallbackQuery');
+                                    const status = imagePage.querySelector('#albionFallbackStatus');
+                                    const result = imagePage.querySelector('#albionFallbackResult');
+                                    imagePage.querySelector('#albionFallbackPhoto').onclick = function(){ mode='image'; status.textContent='Режим: фото'; };
+                                    imagePage.querySelector('#albionFallbackGif').onclick = function(){ mode='gif'; status.textContent='Режим: GIF'; };
+                                    function search() {
+                                        const q = input.value.trim() || 'random photography';
+                                        const id = ++requestId;
+                                        result.style.display='none'; result.removeAttribute('src');
+                                        status.textContent='Ищу: '+q;
+                                        if (window.AlbionBridge && window.AlbionBridge.searchGoogleImage) {
+                                            window.__albionGoogleImageResult = function(url, returnedId) {
+                                                if (returnedId !== id) return;
+                                                if (!url) { status.textContent='Ничего не найдено. Измени запрос и попробуй снова.'; return; }
+                                                result.onload=function(){status.textContent='Изображение найдено';};
+                                                result.onerror=function(){status.textContent='Источник не разрешил загрузить изображение. Попробуй другой запрос.';};
+                                                result.src=url; result.style.display='block';
+                                            };
+                                            window.AlbionBridge.searchGoogleImage(q, mode, id);
+                                        } else status.textContent='Поиск недоступен: нет подключения к Android.';
+                                    }
+                                    imagePage.querySelector('#albionFallbackFind').onclick = search;
+                                    input.addEventListener('keydown', function(e){if(e.key==='Enter')search();});
+                                    return imagePage;
+                                }
                                 function showRequestedPage() {
                                     attempts++;
-                                    if (typeof window.__albionShowPage === 'function') {
-                                        window.__albionShowPage($safePage);
+                                    if (page === 'image') {
+                                        const imagePage = ensureImagePage();
+                                        if (typeof window.__albionShowPage === 'function') {
+                                            try { window.__albionShowPage('image'); } catch(e) {}
+                                        }
+                                        document.querySelectorAll('body > *').forEach(function(el) {
+                                            if (el !== imagePage && el.id !== 'albionTopTabs' &&
+                                                el.id !== 'albionNativeNavigation') el.style.display = 'none';
+                                        });
+                                        imagePage.style.setProperty('display','block','important');
+                                        imagePage.style.visibility='visible';
+                                        imagePage.style.opacity='1';
+                                        imagePage.scrollTop=0;
                                         return;
                                     }
-                                    if ($safePage === 'image') {
-                                        const imagePage = document.getElementById('albionRandomImagePage');
-                                        if (imagePage) {
-                                            document.querySelectorAll('body > *').forEach(el => {
-                                                if (el !== imagePage && el.id !== 'albionTopTabs' &&
-                                                    el.id !== 'albionNativeNavigation') el.style.display = 'none';
-                                            });
-                                            imagePage.style.display = 'block';
-                                            imagePage.style.visibility = 'visible';
-                                            imagePage.style.opacity = '1';
-                                            return;
-                                        }
+                                    if (typeof window.__albionShowPage === 'function') {
+                                        window.__albionShowPage(page);
+                                        return;
+                                    }
+                                    if (page === 'pvp') {
+                                        const kb=document.getElementById('killboardTab');
+                                        if(kb){document.querySelectorAll('body > *').forEach(el=>{if(el!==kb&&el.id!=='albionTopTabs'&&el.id!=='albionNativeNavigation')el.style.display='none';});kb.style.display='block';return;}
+                                    }
+                                    if (page === 'craft') {
+                                        const image=document.getElementById('albionRandomImagePage');
+                                        if(image) image.style.display='none';
+                                        const kb=document.getElementById('killboardTab');
+                                        if(kb) kb.style.display='none';
+                                        const main=document.querySelector('main')||document.querySelector('.container');
+                                        if(main) main.style.display='block';
                                     }
                                     if (attempts < 50) setTimeout(showRequestedPage, 100);
                                 }
