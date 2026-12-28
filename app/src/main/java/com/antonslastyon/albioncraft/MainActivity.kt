@@ -33,7 +33,7 @@ class MainActivity : Activity() {
           const itemField = itemSelect.closest('.field');
           const tierField = document.createElement('div');
           tierField.className = 'field';
-          tierField.innerHTML = '<label id="tierLabel">Тир</label><select id="tier"><option value="all">Все тиры</option><option value="2">T2</option><option value="3">T3</option><option value="4">T4</option><option value="5">T5</option><option value="6">T6</option><option value="7">T7</option><option value="8">T8</option></select>';
+          tierField.innerHTML = '<label id="tierLabel">Тир</label><select id="tier"><option value="all">Все тиры</option><option value="1">T1</option><option value="2">T2</option><option value="3">T3</option><option value="4">T4</option><option value="5">T5</option><option value="6">T6</option><option value="7">T7</option><option value="8">T8</option></select>';
           itemField.after(tierField);
 
           const enchantField = document.createElement('div');
