@@ -728,7 +728,7 @@ class MainActivity : Activity() {
             const nav = document.createElement('div');
             nav.id = 'albionTopTabs';
             nav.style.cssText = 'display:flex!important;visibility:visible!important;opacity:1!important;gap:7px;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));top:auto;z-index:99999;background:rgba(11,18,32,.97);backdrop-filter:blur(18px);padding:9px 10px;border:1px solid rgba(255,255,255,.22);border-radius:16px;width:auto;box-sizing:border-box;box-shadow:0 8px 28px rgba(0,0,0,.42);';
-            nav.innerHTML = '<button id="albionCraftTab" style="flex:1">Крафт</button><button id="albionPvpTab" style="flex:1">Киллборд</button><button id="albionImageTab" style="flex:1">Картинка</button>';
+            nav.innerHTML = '<button id="albionCraftTab" type="button" style="flex:1;min-width:0;padding:13px 5px;border-radius:11px;background:#d9ad55;color:#172033;border:1px solid #f0cc7d;font-weight:800;font-size:12px">Калькулятор</button><button id="albionPvpTab" type="button" style="flex:1;min-width:0;padding:13px 5px;border-radius:11px;background:#26364f;color:#fff;border:1px solid #52617a;font-weight:800;font-size:12px">Киллборд</button><button id="albionImageTab" type="button" style="flex:1;min-width:0;padding:13px 5px;border-radius:11px;background:#26364f;color:#fff;border:1px solid #52617a;font-weight:800;font-size:12px">Картинка</button>';
             document.body.insertBefore(nav, document.body.firstChild); document.body.style.paddingBottom='calc(84px + env(safe-area-inset-bottom))';
             const originalChildren = Array.from(host.children).filter(el => el !== root && el !== nav);
             const imagePage = document.createElement('section');
@@ -960,9 +960,16 @@ class MainActivity : Activity() {
               originalChildren.forEach(el => el.style.display = page === 'craft' ? '' : 'none');
               root.style.display = page === 'pvp' ? '' : 'none';
               imagePage.style.display = page === 'image' ? 'block' : 'none';
-              nav.querySelector('#albionCraftTab').style.opacity = page === 'craft' ? '1' : '.65';
-              nav.querySelector('#albionPvpTab').style.opacity = page === 'pvp' ? '1' : '.65';
-              nav.querySelector('#albionImageTab').style.opacity = page === 'image' ? '1' : '.65';
+              const tabs = [
+                ['#albionCraftTab','craft'],['#albionPvpTab','pvp'],['#albionImageTab','image']
+              ];
+              tabs.forEach(([selector,key])=>{
+                const button=nav.querySelector(selector),active=page===key;
+                button.style.background=active?'#d9ad55':'#26364f';
+                button.style.color=active?'#172033':'#fff';
+                button.style.borderColor=active?'#f0cc7d':'#52617a';
+                button.style.opacity='1';
+              });
             };
             nav.querySelector('#albionCraftTab').onclick = () => showPage('craft');
             nav.querySelector('#albionPvpTab').onclick = () => showPage('pvp');
