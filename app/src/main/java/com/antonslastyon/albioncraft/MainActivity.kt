@@ -686,6 +686,10 @@ class MainActivity : Activity() {
             });
 
 
+          // Initial calculator render and quote refresh stay inside the calculator scope.
+          populateEnchantments();
+          render();
+          window.setTimeout(refreshQuotes, 1200);
           }
           // PvP killboard tab: player lookup, kills/deaths, detailed event reports and market estimates.
           (function installKillboard() {
@@ -1150,12 +1154,6 @@ class MainActivity : Activity() {
             if(window.AlbionBridge && $('kbNotify').checked)window.AlbionBridge.setMonitoring(true);
           })();
 
-          // Finalize calculator-only enhancements only when its required fields exist.
-          if (itemSelect && categorySelect) {
-            populateEnchantments();
-            render();
-            window.setTimeout(refreshQuotes, 1200);
-          }
           window.__albionEnhancementsInstalled = true;
         })();
     """.trimIndent()
