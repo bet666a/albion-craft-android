@@ -65,6 +65,29 @@ class MainActivity : Activity() {
                 val token = getJson("https://api.redgifs.com/v2/auth/temporary").optString("token")
                 if (token.isBlank()) throw IllegalStateException("Temporary token missing")
 
+                if (query == "LATEST_GIF") {
+                    val result = getJson("https://api.redgifs.com/v2/gifs/search?type=g&order=latest&count=40&page=1", token)
+                    val gifs = result.optJSONArray("gifs") ?: org.json.JSONArray()
+                    val urls = org.json.JSONArray()
+                    val seen = hashSetOf<String>()
+                    for (i in 0 until gifs.length()) {
+                        val media = gifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
+                        val url = media.optString("hd").ifBlank { media.optString("sd") }
+                        if (url.startsWith("https://") && seen.add(url)) urls.put(url)
+                    }
+                    if (urls.length() == 0) throw IllegalStateException("No latest GIFs returned by RedGIFs")
+                    runOnUiThread {
+                        if (requestId == activeGoogleSearchRequest) {
+                            sendGoogleImageCandidates(urls.toString(), requestId)
+                            if (::webView.isInitialized) {
+                                val msg = org.json.JSONObject.quote("Latest RedGIFs uploads · " + urls.length() + " GIFs")
+                                webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
+                            }
+                        }
+                    }
+                    return@Thread
+                }
+
                 // Random tag mode: select a real tag from RedGIFs' complete tag catalogue.
                 if (query == "RANDOM_TAG") {
                     val catalogue = getJson("https://api.redgifs.com/v1/tags", token)
@@ -1702,16 +1725,19 @@ class MainActivity : Activity() {
                                       </div>
                                       <button id="adultBuba" style="width:100%;padding:16px;margin:0 0 8px;background:#a855f7;color:white;font-weight:bold;font-size:18px">Random actress 🎲</button>
                                       <button id="adultRandomTag" style="width:100%;padding:16px;margin:0 0 8px;background:#3976a8;color:white;font-weight:bold;font-size:18px">Random tag 🎲</button>
-                                      <button id="adultSearchNow" style="width:100%;padding:16px;background:#d9ad55;color:#172033;font-weight:bold;font-size:18px">дрочить!</button>
+                                      <div style="display:flex;gap:8px">
+                                        <button id="adultSearchNow" style="flex:1;padding:16px;background:#d9ad55;color:#172033;font-weight:bold;font-size:18px">Поиск</button>
+                                        <button id="adultLatestGif" style="flex:1;padding:16px;background:#3976a8;color:white;font-weight:bold;font-size:16px">Последняя GIF</button>
+                                      </div>
                                       <div id="adultStatus" style="margin:12px 0;color:#aab8cc">Confirm that you are 18 or older.</div>
                                       <div id="adultPrompt" style="padding:12px;background:#17243a;border-radius:10px;overflow-wrap:anywhere">Your search query will appear here.</div>
-                                      <div style="min-height:220px;margin-top:14px;display:flex;align-items:center;justify-content:center;background:#080e18;border-radius:14px;overflow:hidden">
+                                      <div style="display:flex;gap:10px;margin-top:10px">
+                                        <button id="adultPrevious" style="flex:1;padding:14px">← Предыдущая</button>
+                                        <button id="adultNext" style="flex:1;padding:14px">Следующая →</button>
+                                      </div>
+                                      <div style="min-height:220px;margin-top:10px;display:flex;align-items:center;justify-content:center;background:#080e18;border-radius:14px;overflow:hidden">
                                         <img id="adultFallbackResult" style="display:none;max-width:100%;max-height:70vh;object-fit:contain">
                                         <video id="adultVideoResult" controls playsinline loop style="display:none;max-width:100%;max-height:70vh"></video>
-                                      </div>
-                                      <div style="display:flex;gap:10px;margin-top:10px">
-                                        <button id="adultPrevious" style="flex:1;padding:14px">← Previous GIF</button>
-                                        <button id="adultNext" style="flex:1;padding:14px">Next GIF →</button>
                                       </div>
                                       <div id="adultGate" style="position:fixed;inset:0;z-index:100000;background:#000e;display:flex;align-items:center;justify-content:center;padding:20px"><div style="max-width:400px;background:#17243a;border:1px solid #52617a;border-radius:18px;padding:22px"><h2>Только 18+</h2><p>Подтверди, что тебе исполнилось 18 лет.</p><button id="adultConfirm" style="width:100%;padding:14px;background:#d9ad55;color:#172033">Мне есть 18 лет</button></div></div>
                                     `;
@@ -1721,7 +1747,7 @@ class MainActivity : Activity() {
                                     const sexPoses = ['missionary position','cowgirl position','reverse cowgirl position','doggy style','spooning position','standing sex','side-by-side position','69 position','oral sex scene','anal sex scene','lesbian scene','threesome scene','solo masturbation scene','couple intimate scene'];
                                     const videoFormats = ['POV scene','amateur scene','professional studio scene','romantic couple scene','hardcore scene','softcore scene','long scene','short clip','compilation video','interracial scene','MILF scene','girl-girl scene','roleplay scene','outdoor scene','shower scene'];
                                     const choose = a => a[Math.floor(Math.random()*a.length)];
-                                    let bubaMode = false, randomTagMode = false;
+                                    let bubaMode = false, randomTagMode = false, latestGifMode = false;
                                     let allowed = false, mode = 'image';
                                     const $ = id => imagePage.querySelector('#'+id);
                                     $('adultConfirm').onclick = () => { allowed=true; $('adultGate').style.display='none'; $('adultStatus').textContent='Возраст подтверждён. Нажми «дрочить!»'; };
@@ -1784,11 +1810,15 @@ class MainActivity : Activity() {
                                     setupAutocomplete('adultCreatorName','creator');
                                     $('adultBuba').onclick = () => { bubaMode=true; randomTagMode=false; $('adultSearchNow').click(); };
                                     $('adultRandomTag').onclick = () => { randomTagMode=true; bubaMode=false; $('adultSearchNow').click(); };
+                                    $('adultLatestGif').onclick = () => { latestGifMode=true; bubaMode=false; randomTagMode=false; $('adultSearchNow').click(); };
                                     $('adultSearchNow').onclick = () => {
                                       if (!allowed) { $('adultGate').style.display='flex'; return; }
                                       let prompt;
                                       let searchPayload;
-                                      if (randomTagMode) {
+                                      if (latestGifMode) {
+                                        prompt = 'Latest GIF uploaded to RedGIFs';
+                                        searchPayload = 'LATEST_GIF';
+                                      } else if (randomTagMode) {
                                         prompt = 'Random RedGIFs tag';
                                         searchPayload = 'RANDOM_TAG';
                                       } else if (bubaMode) {
@@ -1807,7 +1837,7 @@ class MainActivity : Activity() {
                                         searchPayload = ['TAGS',mediaType,sort,tags].join('|');
                                         mode=mediaType;
                                       }
-                                      bubaMode = false; randomTagMode = false;
+                                      bubaMode = false; randomTagMode = false; latestGifMode = false;
                                       const domain='redgifs.com';
                                       $('adultPrompt').textContent=prompt+' · site: '+domain;
                                       $('adultStatus').textContent='Открываю поиск на '+domain+'…';
