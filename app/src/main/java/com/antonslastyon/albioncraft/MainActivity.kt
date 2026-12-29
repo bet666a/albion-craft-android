@@ -100,28 +100,53 @@ class MainActivity : Activity() {
                     return@Thread
                 }
 
-                // Structured query: FILTERS|appearance|age|position|breast.
-                // RedGIFs search works with tags, not free-form descriptive prompts.
-                val actressMode = query.startsWith("ACTRESS|")
-                val searchInput = if (actressMode) query.removePrefix("ACTRESS|").trim() else query
-                if (actressMode) {
-                    val username = searchInput.lowercase().replace(Regex("[^a-z0-9]+"), "")
-                    if (username.isBlank()) throw IllegalStateException("Actress name is empty")
-                    val creator = getJson("https://api.redgifs.com/v2/users/" + username + "/search?order=latest&count=40&page=1", token)
-                    val creatorGifs = creator.optJSONArray("gifs") ?: org.json.JSONArray()
-                    val creatorUrls = org.json.JSONArray()
-                    val creatorSeen = hashSetOf<String>()
-                    for (i in 0 until creatorGifs.length()) {
-                        val media = creatorGifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
+                fun creatorItems(obj: org.json.JSONObject): org.json.JSONArray =
+                    obj.optJSONArray("items") ?: obj.optJSONArray("creators") ?: obj.optJSONArray("users") ?: org.json.JSONArray()
+                fun creatorUsername(item: org.json.JSONObject): String =
+                    item.optString("username").ifBlank { item.optString("userName") }.trim()
+                fun creatorDisplay(item: org.json.JSONObject): String =
+                    item.optString("name").ifBlank { creatorUsername(item) }.trim()
+                fun creatorMedia(username: String, mediaType: String): org.json.JSONArray {
+                    val safe = java.net.URLEncoder.encode(username, "UTF-8")
+                    val profile = getJson("https://api.redgifs.com/v2/users/" + safe + "/search?order=latest&count=40&page=1&type=" + mediaType, token)
+                    val source = profile.optJSONArray("gifs") ?: profile.optJSONArray("images") ?: org.json.JSONArray()
+                    val urls = org.json.JSONArray()
+                    val seen = hashSetOf<String>()
+                    for (i in 0 until source.length()) {
+                        val media = source.optJSONObject(i)?.optJSONObject("urls") ?: continue
                         val url = media.optString("hd").ifBlank { media.optString("sd") }
-                        if (url.startsWith("https://") && creatorSeen.add(url)) creatorUrls.put(url)
+                        if (url.startsWith("https://") && seen.add(url)) urls.put(url)
                     }
-                    if (creatorUrls.length() == 0) throw IllegalStateException("No GIFs found for creator: " + searchInput)
+                    return urls
+                }
+                if (query == "RANDOM_ACTRESS" || query.startsWith("ACTRESS_SEARCH|")) {
+                    val parts = query.split("|", limit = 3)
+                    val searchName = if (parts[0] == "ACTRESS_SEARCH") parts.getOrElse(1) { "" }.trim() else ""
+                    val mediaType = if (parts.getOrElse(2) { "gif" } == "image") "i" else "g"
+                    val creators = mutableListOf<org.json.JSONObject>()
+                    for (page in 1..6) {
+                        val pageData = getJson("https://api.redgifs.com/v1/creators/search?page=" + page + "&order=latest", token)
+                        val items = creatorItems(pageData)
+                        if (items.length() == 0) break
+                        for (i in 0 until items.length()) {
+                            val item = items.optJSONObject(i) ?: continue
+                            val username = creatorUsername(item)
+                            if (username.isBlank()) continue
+                            if (searchName.isBlank() || username.contains(searchName, true) || creatorDisplay(item).contains(searchName, true)) creators.add(item)
+                        }
+                        if (searchName.isNotBlank() && creators.size >= 50) break
+                    }
+                    if (creators.isEmpty()) throw IllegalStateException(if (searchName.isBlank()) "No creators found in RedGIFs directory" else "No creators matching '" + searchName + "' in RedGIFs directory")
+                    val chosen = if (searchName.isBlank()) creators[java.util.concurrent.ThreadLocalRandom.current().nextInt(creators.size)] else creators.first()
+                    val username = creatorUsername(chosen)
+                    val media = creatorMedia(username, mediaType)
+                    if (media.length() == 0) throw IllegalStateException("Creator '" + creatorDisplay(chosen) + "' has no media in this format")
                     runOnUiThread {
                         if (requestId == activeGoogleSearchRequest) {
-                            sendGoogleImageCandidates(creatorUrls.toString(), requestId)
+                            sendGoogleImageCandidates(media.toString(), requestId)
                             if (::webView.isInitialized) {
-                                val msg = org.json.JSONObject.quote("Creator " + searchInput + " · " + creatorUrls.length() + " GIFs")
+                                val label = if (searchName.isBlank()) "Random creator: " else "Creator: "
+                                val msg = org.json.JSONObject.quote(label + creatorDisplay(chosen) + " (@" + username + ") · " + media.length() + " files")
                                 webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
                             }
                         }
@@ -129,61 +154,43 @@ class MainActivity : Activity() {
                     return@Thread
                 }
 
-                val fields = searchInput.split("|")
-                val isStructured = fields.size >= 5 && fields[0] == "FILTERS"
-                val selectedFilters = if (isStructured) listOf(fields[1], fields[2], fields[3], fields[4])
-                    .map { it.trim() }
-                    .filter { value ->
-                        value.isNotBlank() &&
-                            !value.equals("random", true) &&
-                            !value.startsWith("any ", true) &&
-                            !value.equals("Any", true)
-                    }
-                else searchInput.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(4)
-
-                if (selectedFilters.isEmpty()) throw IllegalStateException("No filters selected. Choose at least one filter; empty filters are not sent.")
-                val resolvedTags = linkedSetOf<String>()
-                val unsupported = mutableListOf<String>()
-                for (filter in selectedFilters) {
-                    val suggestUrl = "https://api.redgifs.com/v2/search/suggest?query=" +
-                        java.net.URLEncoder.encode(filter, "UTF-8")
-                    val suggestions = getJsonArray(suggestUrl, token)
-                    val normalized = filter.lowercase().replace(Regex("[^a-z0-9]+"), "")
-                    val exact = (0 until suggestions.length()).mapNotNull { i ->
+                val fields = query.split("|", limit = 4)
+                if (fields.size < 4 || fields[0] != "TAGS") throw IllegalStateException("Invalid search request")
+                val mediaType = if (fields[1] == "image") "i" else "g"
+                val order = fields[2].takeIf { it in listOf("trending", "latest", "top7") } ?: "trending"
+                val requestedTags = fields[3].split(",").map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                val resolvedTags = mutableListOf<String>()
+                val missingTags = mutableListOf<String>()
+                for (tag in requestedTags) {
+                    val suggestions = getJsonArray("https://api.redgifs.com/v2/search/suggest?query=" + java.net.URLEncoder.encode(tag, "UTF-8"), token)
+                    val key = tag.lowercase().replace(Regex("[^a-z0-9]+"), "")
+                    val match = (0 until suggestions.length()).mapNotNull { i ->
                         val item = suggestions.optJSONObject(i) ?: return@mapNotNull null
                         val text = item.optString("text").trim()
-                        val count = item.optInt("gifs", 0)
-                        val tagKey = text.lowercase().replace(Regex("[^a-z0-9]+"), "")
-                        if (text.isNotBlank() && count > 0 && tagKey == normalized) text else null
+                        if (text.isNotBlank() && item.optInt("gifs", 0) > 0 && text.lowercase().replace(Regex("[^a-z0-9]+"), "") == key) text else null
                     }.firstOrNull()
-                    if (exact != null) resolvedTags.add(exact) else unsupported.add(filter)
+                    if (match != null) resolvedTags.add(match) else missingTags.add(tag)
                 }
-                // Never silently broaden a query: every selected filter must map to an exact RedGIFs tag.
-                if (unsupported.isNotEmpty()) {
-                    throw IllegalStateException("RedGIFs has no exact searchable tag for: " + unsupported.joinToString(", ") + ". No broader search was run.")
-                }
-                if (resolvedTags.size != selectedFilters.size) throw IllegalStateException("Some selected filters could not be applied exactly.")
-                val searchText = resolvedTags.joinToString("+")
-                val encoded = java.net.URLEncoder.encode(searchText, "UTF-8")
-                val result = getJson("https://api.redgifs.com/v2/gifs/search?type=g&order=trending&count=40&page=1&tags=" + encoded, token)
+                if (missingTags.isNotEmpty()) throw IllegalStateException("Unknown RedGIFs tags: " + missingTags.joinToString(", "))
+                val tagQuery = resolvedTags.joinToString("+")
+                val tagParam = if (tagQuery.isBlank()) "" else "&tags=" + java.net.URLEncoder.encode(tagQuery, "UTF-8")
+                val result = getJson("https://api.redgifs.com/v2/gifs/search?type=" + mediaType + "&order=" + order + "&count=40&page=1" + tagParam, token)
                 val gifs = result.optJSONArray("gifs") ?: org.json.JSONArray()
                 val urls = org.json.JSONArray()
                 val seen = hashSetOf<String>()
                 for (i in 0 until gifs.length()) {
-                    val gif = gifs.optJSONObject(i) ?: continue
-                    val media = gif.optJSONObject("urls") ?: continue
+                    val media = gifs.optJSONObject(i)?.optJSONObject("urls") ?: continue
                     val url = media.optString("hd").ifBlank { media.optString("sd") }
                     if (url.startsWith("https://") && seen.add(url)) urls.put(url)
                 }
                 val total = result.optInt("total", urls.length())
-                val applied = resolvedTags.joinToString(", ")
-                val warning = ""
+                val applied = if (resolvedTags.isEmpty()) "no tag filter" else resolvedTags.joinToString(", ")
                 runOnUiThread {
                     if (requestId == activeGoogleSearchRequest) {
                         if (urls.length() > 0) {
                             sendGoogleImageCandidates(urls.toString(), requestId)
                             if (::webView.isInitialized) {
-                                val msg = org.json.JSONObject.quote("Found " + total + " results · applied tags: " + applied + warning)
+                                val msg = org.json.JSONObject.quote("Found " + total + " results · applied tags: " + applied)
                                 webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
                             }
                         } else sendGoogleImageResult("", requestId)
@@ -1606,13 +1613,20 @@ class MainActivity : Activity() {
                                     imagePage.innerHTML = `
                                       <h2 style="margin:0 0 8px">Random search · 18+</h2>
                                       <p style="color:#aab8cc">Choose filters, then search. Results stay still until you select Previous or Next.</p>
-                                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0">
-                                        <label>Appearance<select id="adultRace" style="display:block;width:100%;padding:10px"><option value="any ethnicity">Any</option><option value="European">European</option><option value="African">African</option><option value="East Asian">East Asian</option><option value="South Asian">South Asian</option><option value="Latina">Latina</option><option value="Middle Eastern">Middle Eastern</option><option value="Mixed ethnicity">Mixed ethnicity</option></select></label>
-                                        <label>Age<select id="adultAge" style="display:block;width:100%;padding:10px"><option value="random">Random 21–60</option><option value="21–25">21–25</option><option value="26–35">26–35</option><option value="36–45">36–45</option><option value="46–60">46–60</option></select></label>
-                                        <label>Position<select id="adultPose" style="display:block;width:100%;padding:10px"><option value="any consensual adult position">Any random</option><option value="missionary">Missionary</option><option value="cowgirl">Cowgirl</option><option value="reverse cowgirl">Reverse cowgirl</option><option value="doggy style">Doggy style</option><option value="spooning">Spooning</option><option value="standing">Standing</option><option value="side-by-side">Side-by-side</option><option value="69">69</option></select></label>
-                                        <label>Breast size<select id="adultBreast" style="display:block;width:100%;padding:10px"><option value="any breast size">Any</option><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option><option value="very large">Very large</option></select></label>
+                                      <div style="margin:12px 0;padding:12px;background:#17243a;border-radius:12px">
+                                        <label style="display:block;margin-bottom:6px">RedGIFs tags (comma-separated; optional)</label>
+                                        <input id="adultTags" type="text" placeholder="e.g. cosplay, dancing, outdoor" style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px">
+                                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+                                          <label>Media type<select id="adultMediaType" style="display:block;width:100%;padding:10px"><option value="gif">GIF / video</option><option value="image">Photo</option></select></label>
+                                          <label>Sort<select id="adultSort" style="display:block;width:100%;padding:10px"><option value="trending">Trending</option><option value="latest">Latest</option><option value="top7">Top this week</option></select></label>
+                                        </div>
+                                        <small style="display:block;color:#aab8cc;margin-top:8px">Only actual RedGIFs tags are applied. Leave tags empty to browse without a tag filter.</small>
                                       </div>
-                                      <div style="display:flex;gap:8px;margin:10px 0"><button id="adultPhoto" style="flex:1;padding:12px">Photo</button><button id="adultGif" style="flex:1;padding:12px">GIF</button></div>
+                                      <div style="margin:12px 0;padding:12px;background:#17243a;border-radius:12px">
+                                        <label style="display:block;margin-bottom:6px">Find a creator / actress</label>
+                                        <input id="adultCreatorName" type="text" placeholder="Enter creator or stage name" style="box-sizing:border-box;width:100%;padding:12px;border-radius:8px">
+                                        <button id="adultFindCreator" style="width:100%;padding:12px;margin-top:8px">Search creator</button>
+                                      </div>
                                       <button id="adultBuba" style="width:100%;padding:16px;margin:0 0 8px;background:#a855f7;color:white;font-weight:bold;font-size:18px">Random actress 🎲</button>
                                       <button id="adultRandomTag" style="width:100%;padding:16px;margin:0 0 8px;background:#3976a8;color:white;font-weight:bold;font-size:18px">Random tag 🎲</button>
                                       <button id="adultSearchNow" style="width:100%;padding:16px;background:#d9ad55;color:#172033;font-weight:bold;font-size:18px">дрочить!</button>
@@ -1638,8 +1652,12 @@ class MainActivity : Activity() {
                                     let allowed = false, mode = 'image';
                                     const $ = id => imagePage.querySelector('#'+id);
                                     $('adultConfirm').onclick = () => { allowed=true; $('adultGate').style.display='none'; $('adultStatus').textContent='Возраст подтверждён. Нажми «дрочить!»'; };
-                                    $('adultPhoto').onclick = () => { mode='image'; $('adultStatus').textContent='Выбран режим: фото'; };
-                                    $('adultGif').onclick = () => { mode='gif'; $('adultStatus').textContent='Выбран режим: GIF'; };
+                                    $('adultFindCreator').onclick = () => {
+                                      const name=$('adultCreatorName').value.trim();
+                                      if(!name){$('adultStatus').textContent='Enter a creator or stage name first.';return;}
+                                      window.__albionRequestedMode='creator';
+                                      $('adultSearchNow').click();
+                                    };
                                     $('adultBuba').onclick = () => { bubaMode=true; randomTagMode=false; $('adultSearchNow').click(); };
                                     $('adultRandomTag').onclick = () => { randomTagMode=true; bubaMode=false; $('adultSearchNow').click(); };
                                     $('adultSearchNow').onclick = () => {
@@ -1647,20 +1665,23 @@ class MainActivity : Activity() {
                                       let prompt;
                                       let searchPayload;
                                       if (randomTagMode) {
-                                        prompt = 'Random tag';
+                                        prompt = 'Random RedGIFs tag';
                                         searchPayload = 'RANDOM_TAG';
                                       } else if (bubaMode) {
-                                        const performer = choose(performers);
-                                        prompt = performer;
-                                        searchPayload = 'ACTRESS|' + performer;
+                                        prompt = 'Random creator';
+                                        searchPayload = 'RANDOM_ACTRESS';
+                                      } else if (window.__albionRequestedMode === 'creator') {
+                                        const name=$('adultCreatorName').value.trim();
+                                        prompt = 'Creator search: '+name;
+                                        searchPayload = 'ACTRESS_SEARCH|'+name+'|'+$('adultMediaType').value;
+                                        window.__albionRequestedMode='';
                                       } else {
-                                        const appearance = $('adultRace').value;
-                                        const ageBand = $('adultAge').value;
-                                        const position = $('adultPose').value;
-                                        const breast = $('adultBreast').value;
-                                        const ageLabel = ageBand === 'random' ? 'Random 21–60' : ageBand;
-                                        prompt = 'Appearance: '+appearance+' · Age: '+ageLabel+' · Position: '+position+' · Breast size: '+breast;
-                                        searchPayload = ['FILTERS',appearance,ageBand,position,breast].join('|');
+                                        const tags=$('adultTags').value.trim();
+                                        const mediaType=$('adultMediaType').value;
+                                        const sort=$('adultSort').value;
+                                        prompt = 'Tags: '+(tags||'none')+' · '+mediaType+' · '+sort;
+                                        searchPayload = ['TAGS',mediaType,sort,tags].join('|');
+                                        mode=mediaType;
                                       }
                                       bubaMode = false; randomTagMode = false;
                                       const domain='redgifs.com';
