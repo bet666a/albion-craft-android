@@ -124,7 +124,7 @@ class MainActivity : Activity() {
                     val searchName = if (parts[0] == "ACTRESS_SEARCH") parts.getOrElse(1) { "" }.trim() else ""
                     val mediaType = if (parts.getOrElse(2) { "gif" } == "image") "i" else "g"
                     val creators = mutableListOf<org.json.JSONObject>()
-                    for (page in 1..6) {
+                    for (page in 1..20) {
                         val pageData = getJson("https://api.redgifs.com/v1/creators/search?page=" + page + "&order=latest", token)
                         val items = creatorItems(pageData)
                         if (items.length() == 0) break
@@ -286,7 +286,7 @@ class MainActivity : Activity() {
                 val q = if (rawQuery.isBlank()) "adult" else rawQuery.take(900)
                 activeAdultRawQuery = q.replace(Regex("\\s+"), " ").trim()
                 activeAdultRequestId = requestId
-                if (mediaType == "gif") { startRedgifsApiSearch(q, requestId); return@runOnUiThread }
+                if (adultSearch) { startRedgifsApiSearch(q, requestId); return@runOnUiThread }
                 val suppliedDomain = sourceDomain.trim().lowercase()
                 adultGifSourceIndex = adultGifSources.indexOf(suppliedDomain).let { if (it >= 0) it else 0 }
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
