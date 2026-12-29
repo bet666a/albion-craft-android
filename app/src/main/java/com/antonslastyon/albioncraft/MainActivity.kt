@@ -532,6 +532,79 @@ class MainActivity : Activity() {
             startGoogleImageSearch(query, mediaType, requestId)
         }
 
+        @JavascriptInterface fun autocompleteRedgifs(kind: String, text: String, requestId: Int) {
+            Thread {
+                try {
+                    val ua = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
+                    fun fetch(url: String, bearer: String): String {
+                        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                        try {
+                            c.connectTimeout = 10000; c.readTimeout = 12000
+                            c.setRequestProperty("User-Agent", ua)
+                            c.setRequestProperty("Accept", "application/json")
+                            c.setRequestProperty("Referer", "https://www.redgifs.com/")
+                            c.setRequestProperty("Authorization", "Bearer " + bearer)
+                            val code = c.responseCode
+                            val stream = if (code in 200..299) c.inputStream else c.errorStream
+                            val body = stream.bufferedReader().use { it.readText() }
+                            if (code !in 200..299) throw IllegalStateException("HTTP " + code)
+                            return body
+                        } finally { c.disconnect() }
+                    }
+                    val auth = java.net.URL("https://api.redgifs.com/v2/auth/temporary").openConnection() as java.net.HttpURLConnection
+                    val token = try {
+                        auth.setRequestProperty("User-Agent", ua)
+                        org.json.JSONObject(auth.inputStream.bufferedReader().use { it.readText() }).optString("token")
+                    } finally { auth.disconnect() }
+                    if (token.isBlank()) throw IllegalStateException("No API token")
+                    val q = text.trim()
+                    val result = org.json.JSONArray()
+                    if (q.length >= 2 && kind == "tag") {
+                        val encoded = java.net.URLEncoder.encode(q, "UTF-8")
+                        val data = org.json.JSONArray(fetch("https://api.redgifs.com/v2/search/suggest?query=" + encoded, token))
+                        for (i in 0 until minOf(data.length(), 12)) {
+                            val item = data.optJSONObject(i) ?: continue
+                            val name = item.optString("text").trim()
+                            val count = item.optInt("gifs", 0)
+                            if (name.isNotBlank() && count > 0) {
+                                result.put(org.json.JSONObject().put("label", name).put("value", name).put("count", count))
+                            }
+                        }
+                    } else if (q.length >= 2 && kind == "creator") {
+                        val seen = hashSetOf<String>()
+                        for (page in 1..12) {
+                            val url = "https://api.redgifs.com/v1/creators/search?page=" + page + "&order=latest"
+                            val obj = org.json.JSONObject(fetch(url, token))
+                            val items = obj.optJSONArray("items") ?: obj.optJSONArray("creators") ?: obj.optJSONArray("users") ?: org.json.JSONArray()
+                            if (items.length() == 0) break
+                            for (i in 0 until items.length()) {
+                                val item = items.optJSONObject(i) ?: continue
+                                val username = item.optString("username").ifBlank { item.optString("userName") }.trim()
+                                val display = item.optString("name").ifBlank { username }.trim()
+                                if (username.isNotBlank() && (username.contains(q, true) || display.contains(q, true)) && seen.add(username)) {
+                                    result.put(org.json.JSONObject().put("label", display).put("value", username).put("count", item.optInt("followers", 0)))
+                                }
+                            }
+                            if (result.length() >= 12) break
+                        }
+                    }
+                    runOnUiThread {
+                        if (::webView.isInitialized) {
+                            val safe = org.json.JSONObject.quote(result.toString())
+                            webView.evaluateJavascript("window.__albionAutocompleteResult && window.__albionAutocompleteResult(" +
+                                org.json.JSONObject.quote(kind) + "," + safe + "," + requestId + ")", null)
+                        }
+                    }
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        if (::webView.isInitialized) webView.evaluateJavascript(
+                            "window.__albionAutocompleteResult && window.__albionAutocompleteResult(" +
+                            org.json.JSONObject.quote(kind) + ",'[]'," + requestId + ")", null)
+                    }
+                }
+            }.start()
+        }
+
         @JavascriptInterface fun advanceAdultSearch(requestId: Int) {
             advanceAdultSource(requestId)
         }
@@ -1658,6 +1731,57 @@ class MainActivity : Activity() {
                                       window.__albionRequestedMode='creator';
                                       $('adultSearchNow').click();
                                     };
+                                    const suggestionBoxes = {};
+                                    let autocompleteRequest = {tag:0, creator:0};
+                                    function setupAutocomplete(inputId, kind) {
+                                      const input = $(inputId);
+                                      const box = document.createElement('div');
+                                      box.style.cssText='display:none;position:relative;z-index:50;background:#101b2b;border:1px solid #526783;border-radius:8px;margin-top:4px;max-height:220px;overflow-y:auto';
+                                      input.parentNode.appendChild(box);
+                                      suggestionBoxes[kind]=box;
+                                      let timer=null;
+                                      input.addEventListener('input', () => {
+                                        clearTimeout(timer);
+                                        const value=input.value.trim();
+                                        if(value.length<2){box.style.display='none';return;}
+                                        timer=setTimeout(() => {
+                                          const id=++autocompleteRequest[kind];
+                                          if(window.AlbionBridge && window.AlbionBridge.autocompleteRedgifs) window.AlbionBridge.autocompleteRedgifs(kind,value,id);
+                                        },320);
+                                      });
+                                      input.addEventListener('keydown', e => {
+                                        if(e.key==='Escape') box.style.display='none';
+                                        if(e.key==='Enter' && box.firstElementChild){e.preventDefault();box.firstElementChild.click();}
+                                      });
+                                      document.addEventListener('click', e => {if(!box.contains(e.target)&&e.target!==input)box.style.display='none';});
+                                    }
+                                    window.__albionAutocompleteResult = (kind, json, requestId) => {
+                                      if(requestId!==autocompleteRequest[kind]) return;
+                                      const box=suggestionBoxes[kind]; if(!box)return;
+                                      let items=[]; try{items=JSON.parse(json);}catch(e){}
+                                      box.innerHTML='';
+                                      items.forEach(item=>{
+                                        const row=document.createElement('button');
+                                        row.type='button'; row.style.cssText='display:flex;justify-content:space-between;gap:10px;width:100%;padding:10px;background:transparent;color:#fff;border:0;border-bottom:1px solid #29394f;text-align:left';
+                                        const label=document.createElement('span');label.textContent=item.label;
+                                        const count=document.createElement('small');count.style.color='#9fb1c9';count.textContent=item.count>0?Number(item.count).toLocaleString():'';
+                                        row.append(label,count);
+                                        row.onclick=()=>{
+                                          const input=$(kind==='tag'?'adultTags':'adultCreatorName');
+                                          if(kind==='tag'){
+                                            const values=input.value.split(',').map(x=>x.trim()).filter(Boolean);
+                                            const current=values.pop()||'';
+                                            values.push(item.value);
+                                            input.value=values.join(', ')+', ';
+                                          }else input.value=item.value;
+                                          box.style.display='none'; input.focus();
+                                        };
+                                        box.appendChild(row);
+                                      });
+                                      box.style.display=items.length?'block':'none';
+                                    };
+                                    setupAutocomplete('adultTags','tag');
+                                    setupAutocomplete('adultCreatorName','creator');
                                     $('adultBuba').onclick = () => { bubaMode=true; randomTagMode=false; $('adultSearchNow').click(); };
                                     $('adultRandomTag').onclick = () => { randomTagMode=true; bubaMode=false; $('adultSearchNow').click(); };
                                     $('adultSearchNow').onclick = () => {
