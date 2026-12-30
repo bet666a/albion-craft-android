@@ -2253,7 +2253,7 @@ class MainActivity : Activity() {
                 return
             }
             val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
-                .replace(Regex("[\\\\/:*?\\"<>|]"), "_").take(120)
+                .filter { it.isLetterOrDigit() || it in " ._-()" }.take(120)
             val request = android.app.DownloadManager.Request(uri).apply {
                 setTitle(fileName)
                 setDescription("Загрузка видео/файла")
