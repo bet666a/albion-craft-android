@@ -1728,10 +1728,10 @@ class MainActivity : Activity() {
             val button = Button(this).apply {
                 text = label
                 isAllCaps = false
-                textSize = 13f
+                textSize = 11f
                 minHeight = dp(44)
                 minimumHeight = dp(44)
-                setPadding(dp(8), 0, dp(8), 0)
+                setPadding(dp(3), 0, dp(3), 0)
                 backgroundTintList = android.content.res.ColorStateList.valueOf(
                     android.graphics.Color.rgb(45, 62, 88)
                 )
@@ -1740,7 +1740,8 @@ class MainActivity : Activity() {
                     hideAdultSearchResults()
                     selectPage(page)
                     if (::webView.isInitialized) {
-                        val safePage = org.json.JSONObject.quote(page)
+                        val safePage = org.json.JSONObject.quote(if (page == "homeless") "image" else page)
+                        if (page == "homeless") webView.evaluateJavascript("window.__albionHomelessMode=true;", null)
                         webView.evaluateJavascript("""
                             (function() {
                                 const page = $safePage;
@@ -2024,6 +2025,17 @@ class MainActivity : Activity() {
                                     attempts++;
                                     if (page === 'image') {
                                         const imagePage = ensureImagePage();
+                                        if (window.__albionHomelessMode) {
+                                            window.__albionHomelessMode = false;
+                                            const title = imagePage.querySelector('h2');
+                                            if (title) title.textContent = 'Бомжихи · постановочный roleplay · 18+';
+                                            const tags = imagePage.querySelector('#adultTags');
+                                            const mediaType = imagePage.querySelector('#adultMediaType');
+                                            const status = imagePage.querySelector('#adultStatus');
+                                            if (tags && !tags.value.trim()) tags.value = 'cosplay';
+                                            if (mediaType) mediaType.value = 'gif';
+                                            if (status) status.textContent = 'Поиск постановочного контента с совершеннолетними участниками. Для видео выбери GIF / video.';
+                                        }
                                         if (typeof window.__albionShowPage === 'function') {
                                             try { window.__albionShowPage('image'); } catch(e) {}
                                         }
@@ -2070,6 +2082,7 @@ class MainActivity : Activity() {
         addTab("Калькулятор", "craft")
         addTab("Киллборд", "pvp")
         addTab("Картинка", "image")
+        addTab("Бомжихи", "homeless")
         selectPage("image")
         return bar
     }
