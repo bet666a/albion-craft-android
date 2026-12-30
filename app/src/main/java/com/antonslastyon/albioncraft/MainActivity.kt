@@ -551,6 +551,24 @@ class MainActivity : Activity() {
     }
 
     inner class AlbionBridge {
+        // Keep adult favorites in native app storage so they survive WebView reloads,
+        // app restarts, and changes to the WebView's file:// origin.
+        @JavascriptInterface fun loadAdultFavorites(): String {
+            return getSharedPreferences("albion_adult_media", MODE_PRIVATE)
+                .getString("favorites_v1", "[]") ?: "[]"
+        }
+
+        @JavascriptInterface fun saveAdultFavorites(json: String) {
+            val safeJson = try {
+                val parsed = org.json.JSONArray(json)
+                parsed.toString()
+            } catch (_: Exception) {
+                "[]"
+            }
+            getSharedPreferences("albion_adult_media", MODE_PRIVATE)
+                .edit().putString("favorites_v1", safeJson).apply()
+        }
+
         @JavascriptInterface fun searchGoogleImage(query: String, mediaType: String, requestId: Int) {
             startGoogleImageSearch(query, mediaType, requestId)
         }
@@ -1709,7 +1727,9 @@ class MainActivity : Activity() {
                                         const theme = document.createElement('style');
                                         theme.id = 'albionAdultThemeStyle';
                                         theme.textContent = `
-                                          #albionRandomImagePage {font-family:system-ui,-apple-system,sans-serif!important}
+                                          #albionRandomImagePage {font-family:system-ui,-apple-system,sans-serif!important;position:relative;overflow:hidden;background-image:radial-gradient(ellipse at 15% 8%,rgba(255,73,174,.20),transparent 34%),radial-gradient(ellipse at 88% 18%,rgba(145,72,255,.20),transparent 38%),linear-gradient(145deg,rgba(12,7,23,.94),rgba(43,12,40,.94)),url('https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200');background-size:cover;background-position:center;background-attachment:scroll}
+                                          #albionRandomImagePage:before {content:'✦  ANIME 18+  ✦';display:block;text-align:center;padding:9px;margin:-18px -18px 16px;background:linear-gradient(90deg,rgba(80,18,67,.88),rgba(30,13,53,.92),rgba(80,18,67,.88));color:#ff9bd5;font-size:11px;letter-spacing:5px;text-shadow:0 0 12px #f0a}
+                                          #albionRandomImagePage:after {content:'♡';position:absolute;right:14px;top:48px;font-size:56px;color:rgba(255,105,180,.12);pointer-events:none}
                                           #albionRandomImagePage h2 {color:#ff8acb!important;text-shadow:0 0 16px rgba(236,72,153,.45);letter-spacing:.3px}
                                           #albionRandomImagePage p,#albionRandomImagePage small {color:#d9b5cf!important}
                                           #albionRandomImagePage input,#albionRandomImagePage select {background:#160d1d!important;color:#fff0fa!important;border:1px solid #71345e!important;border-radius:11px!important;outline:none}
@@ -1896,8 +1916,29 @@ class MainActivity : Activity() {
                                         $('adultNext').disabled=mediaIndex>=mediaCandidates.length-1;
                                         if(typeof refreshFavoriteButton==='function')refreshFavoriteButton();
                                       };
-                                      const readFavorites=()=>{try{return JSON.parse(localStorage.getItem('albionFavoriteMedia')||'[]').filter(x=>x&&typeof x.url==='string');}catch(e){return[];}};
-                                      const writeFavorites=list=>{localStorage.setItem('albionFavoriteMedia',JSON.stringify(list));$('adultFavoritesOpen').textContent='Избранное ('+list.length+')';};
+                                      // Native SharedPreferences are the durable source of truth.
+                                      // Migrate any older WebView localStorage favorites on first launch.
+                                      const readFavorites=()=>{
+                                        try{
+                                          if(window.AlbionBridge&&window.AlbionBridge.loadAdultFavorites){
+                                            const nativeRaw=window.AlbionBridge.loadAdultFavorites();
+                                            const nativeList=JSON.parse(nativeRaw||'[]');
+                                            if(Array.isArray(nativeList)&&nativeList.length)return nativeList.filter(x=>x&&typeof x.url==='string');
+                                            const legacy=JSON.parse(localStorage.getItem('albionFavoriteMedia')||'[]');
+                                            const clean=Array.isArray(legacy)?legacy.filter(x=>x&&typeof x.url==='string'):[];
+                                            if(clean.length)window.AlbionBridge.saveAdultFavorites(JSON.stringify(clean));
+                                            return clean;
+                                          }
+                                          return JSON.parse(localStorage.getItem('albionFavoriteMedia')||'[]').filter(x=>x&&typeof x.url==='string');
+                                        }catch(e){return[];}
+                                      };
+                                      const writeFavorites=list=>{
+                                        const clean=Array.isArray(list)?list.filter(x=>x&&typeof x.url==='string'):[];
+                                        const json=JSON.stringify(clean);
+                                        try{localStorage.setItem('albionFavoriteMedia',json);}catch(e){}
+                                        try{if(window.AlbionBridge&&window.AlbionBridge.saveAdultFavorites)window.AlbionBridge.saveAdultFavorites(json);}catch(e){}
+                                        $('adultFavoritesOpen').textContent='Избранное ('+clean.length+')';
+                                      };
                                       const refreshFavoriteButton=()=>{const list=readFavorites();$('adultFavoritesOpen').textContent='Избранное ('+list.length+')';const current=mediaCandidates[mediaIndex];$('adultFavoriteToggle').textContent=list.some(x=>x.url===current)?'♥ Убрать из избранного':'♡ В избранное';};
                                       writeFavorites(readFavorites());
                                       $('adultFavoriteToggle').onclick=()=>{
