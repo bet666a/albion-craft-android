@@ -1704,8 +1704,8 @@ class MainActivity : Activity() {
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 cornerRadius = dp(22).toFloat()
-                setColor(android.graphics.Color.rgb(24, 38, 60))
-                setStroke(dp(1), android.graphics.Color.rgb(78, 96, 122))
+                setColor(android.graphics.Color.rgb(25, 8, 29))
+                setStroke(dp(1), android.graphics.Color.rgb(226, 66, 183))
             }
             elevation = dp(14).toFloat()
         }
@@ -1714,11 +1714,11 @@ class MainActivity : Activity() {
             buttons.forEach { (key, button) ->
                 val active = key == page
                 button.backgroundTintList = android.content.res.ColorStateList.valueOf(
-                    if (active) android.graphics.Color.rgb(217, 173, 85)
-                    else android.graphics.Color.rgb(45, 62, 88)
+                    if (active) android.graphics.Color.rgb(226, 52, 177)
+                    else android.graphics.Color.rgb(65, 17, 62)
                 )
                 button.setTextColor(
-                    if (active) android.graphics.Color.rgb(23, 32, 51)
+                    if (active) android.graphics.Color.rgb(255, 245, 252)
                     else android.graphics.Color.WHITE
                 )
             }
@@ -2130,8 +2130,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        window.statusBarColor = android.graphics.Color.rgb(16, 26, 43)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 14, 24)
+        window.statusBarColor = android.graphics.Color.rgb(18, 5, 22)
+        window.navigationBarColor = android.graphics.Color.rgb(8, 3, 14)
 
         googleSearchWebView = WebView(this).apply {
             alpha = 0.01f
