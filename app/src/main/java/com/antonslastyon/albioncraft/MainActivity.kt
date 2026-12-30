@@ -320,6 +320,7 @@ class MainActivity : Activity() {
                         "AdultEmbed · найдено " + count + " · загружено " + cards.length()
                     val payload = org.json.JSONObject().put("results", cards).toString()
                     val safePayload = org.json.JSONObject.quote(payload)
+                    val safeStatus = org.json.JSONObject.quote(statusText)
                     val script = """
                         (function(){
                           const statusEl=document.getElementById('adultStatus');
