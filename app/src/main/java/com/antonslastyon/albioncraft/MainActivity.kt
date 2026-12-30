@@ -2106,22 +2106,35 @@ class MainActivity : Activity() {
         val encoded = android.util.Base64.encodeToString(svg.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
         val css = """
           (function(){
-            if(document.getElementById('albionAnimeTheme')) return;
-            const s=document.createElement('style');s.id='albionAnimeTheme';
+            const styleId='albionAnimeTheme';
+            let s=document.getElementById(styleId);
+            if(!s){s=document.createElement('style');s.id=styleId;document.head.appendChild(s);}
             s.textContent=`
-              html,body{background:#090510!important;color:#fff!important}
-              body{position:relative;isolation:isolate;background:linear-gradient(110deg,rgba(8,4,17,.97) 0%,rgba(18,5,24,.90) 48%,rgba(10,4,18,.58) 100%)!important}
-              body:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(90deg,rgba(9,4,16,.96) 0%,rgba(9,4,16,.76) 42%,rgba(9,4,16,.20) 100%),url(data:image/svg+xml;base64,$encoded);background-size:cover;background-position:center right;background-repeat:no-repeat;opacity:.98}
-              body:after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 82% 20%,rgba(255,48,190,.20),transparent 38%),linear-gradient(180deg,transparent 70%,rgba(8,3,15,.72))}
-              button,[role=button],input,select{border-radius:14px!important}
-              button{background:linear-gradient(135deg,#b51b91,#4a124f)!important;color:#fff!important;border:1px solid #f45bc7!important;box-shadow:0 0 12px rgba(242,58,187,.20)!important}
-              input,select,textarea{background:rgba(18,9,27,.88)!important;color:#fff!important;border:1px solid #c94cae!important}
-              header,nav,.tab,.card,.panel,.container,.section,.toolbar,[class*=card],[class*=panel]{background-color:rgba(13,7,21,.76)!important;color:#fff!important;border-color:rgba(236,76,193,.55)!important;backdrop-filter:blur(10px)}
+              :root{color-scheme:dark;--pink:#f044b8;--pink2:#ff83d6;--violet:#5b175f;--panel:rgba(17,7,25,.78)}
+              html,body{min-height:100%;background:#090510!important;color:#fff!important}
+              body{position:relative;isolation:isolate;background:linear-gradient(90deg,rgba(8,3,15,.96) 0%,rgba(10,4,17,.83) 52%,rgba(10,4,17,.36) 100%)!important;font-family:Arial,'Segoe UI',sans-serif!important}
+              body:before{content:'';position:fixed;inset:0;z-index:-2;pointer-events:none;background-image:linear-gradient(90deg,rgba(8,3,15,.88) 0%,rgba(8,3,15,.66) 43%,rgba(8,3,15,.12) 100%),url(data:image/svg+xml;base64,$encoded);background-size:cover;background-position:center right;background-repeat:no-repeat;opacity:1}
+              body:after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 82% 18%,rgba(255,40,185,.24),transparent 38%),linear-gradient(180deg,transparent 65%,rgba(8,3,15,.55))}
+              #albionTopTabs{position:relative!important;z-index:20!important;background:transparent!important}
+              header,nav,.tab,.toolbar,.tabs,.topbar,.navbar{background:rgba(13,5,20,.72)!important;backdrop-filter:blur(12px)!important}
+              main,.container,.content,.page,.section,.panel,.card,[class*=card],[class*=panel],[class*=section]{background-color:rgba(13,7,22,.68)!important;color:#fff!important;border:1px solid rgba(238,77,194,.48)!important;border-radius:18px!important;backdrop-filter:blur(9px)!important;box-shadow:0 8px 28px rgba(0,0,0,.24),0 0 16px rgba(238,50,180,.09)!important}
+              button,[role=button],.btn{border-radius:14px!important;background:linear-gradient(135deg,#c3239a 0%,#67145f 100%)!important;color:#fff!important;border:1px solid #f45bc7!important;box-shadow:0 0 13px rgba(242,58,187,.25)!important}
+              button:active,[role=button]:active{filter:brightness(1.22)!important;transform:scale(.98)}
+              input,select,textarea{background:rgba(18,8,27,.92)!important;color:#fff!important;border:1px solid #d34eae!important;border-radius:13px!important}
+              input::placeholder,textarea::placeholder{color:#c7a8c4!important}
               a{color:#ff91dc!important}
-              h1,h2,h3{color:#ffd5f2!important;text-shadow:0 0 14px rgba(255,66,194,.35)}
-              ::-webkit-scrollbar-thumb{background:#b52b91;border-radius:8px}
+              h1,h2,h3{color:#ffd5f2!important;text-shadow:0 0 14px rgba(255,66,194,.38)}
+              video,iframe,.video-container,[class*=video]{border:2px solid #ef50bd!important;border-radius:18px!important;box-shadow:0 0 20px rgba(241,54,184,.24)!important}
+              img{border-radius:12px}
+              #albionRandomImagePage{background:transparent!important}
+              #albionRandomImagePage video,#albionRandomImagePage img{max-width:100%!important}
+              ::-webkit-scrollbar{width:6px;height:6px}
+              ::-webkit-scrollbar-thumb{background:#c52c9e;border-radius:8px}
+              @media(min-width:700px){
+                body{padding-left:12px!important}
+                main,.container,.content{max-width:920px}
+              }
             `;
-            document.head.appendChild(s);
           })();
         """.trimIndent()
         target.evaluateJavascript(css, null)
