@@ -2232,6 +2232,7 @@ class MainActivity : Activity() {
 <path d="M210 710Q330 650 450 680Q590 635 730 710Q850 850 900 1200H70Q110 880 210 710Z" fill="url(#coat)"/><path d="M350 675Q420 650 490 700L560 1200H245Q300 900 350 675Z" fill="#6d6259"/><path d="M275 720Q360 680 420 725L490 920L350 1010L205 830Z" fill="#444941"/><path d="M610 700Q700 670 770 770L690 1000L530 900Z" fill="#343b3b"/>
 <g stroke="#c3d8e3" stroke-width="4" opacity=".28"><path d="M0 0L900 1200M90 0L650 1200M250 0L800 1200M480 0L900 900M700 0L250 1200M850 0L400 1200M120 0L0 420M820 0L620 590M540 0L350 530M900 170L720 700"/></g><g fill="#d9e7ed" opacity=".55"><circle cx="330" cy="300" r="7"/><circle cx="470" cy="360" r="6"/><circle cx="615" cy="310" r="8"/><circle cx="390" cy="560" r="6"/><circle cx="560" cy="650" r="8"/></g><path d="M0 1040Q250 990 480 1080T900 1040V1200H0Z" fill="#05090e" opacity=".55"/>
 </svg>""".trimIndent()
+        val css = "document.body.style.backgroundImage='url(data:image/svg+xml;charset=utf-8," + java.net.URLEncoder.encode(svg, \"UTF-8\") + "')"
         target.evaluateJavascript(css, null)
     }
 
