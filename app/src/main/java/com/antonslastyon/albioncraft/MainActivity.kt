@@ -2221,67 +2221,17 @@ class MainActivity : Activity() {
 
     private fun injectAnimeTheme(target: WebView) {
         val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200">
-          <defs>
-            <linearGradient id="hair" x2="1" y2="1"><stop stop-color="#ffb4e7"/><stop offset=".48" stop-color="#ed42b7"/><stop offset="1" stop-color="#67105f"/></linearGradient>
-            <linearGradient id="skin" x2=".8" y2="1"><stop stop-color="#ffe0ed"/><stop offset="1" stop-color="#d987b4"/></linearGradient>
-            <linearGradient id="coat" x2="0" y2="1"><stop stop-color="#35203f"/><stop offset="1" stop-color="#090812"/></linearGradient>
-            <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
-          </defs>
-          <ellipse cx="555" cy="530" rx="330" ry="430" fill="#ed38b5" opacity=".16" filter="url(#glow)"/>
-          <path d="M250 1120 Q120 820 190 430 Q190 110 470 75 Q790 35 820 390 Q900 820 760 1200Z" fill="url(#hair)"/>
-          <path d="M270 490 Q230 260 430 190 Q630 110 740 320 Q770 500 620 660 Q560 790 420 720 Q280 660 270 490Z" fill="url(#skin)"/>
-          <path d="M205 520 Q170 180 430 100 Q710 10 820 310 Q690 210 610 270 Q510 120 400 290 Q320 390 205 520Z" fill="url(#hair)"/>
-          <path d="M250 410 Q330 220 440 240 Q385 365 420 485 Q350 410 300 570Z" fill="#ff9bdd"/>
-          <path d="M520 235 Q690 160 755 390 Q720 535 650 590 Q695 390 520 235Z" fill="#8d176f"/>
-          <path d="M350 465 Q405 420 455 463 Q408 490 350 465Z" fill="#fff"/>
-          <path d="M520 455 Q575 410 625 450 Q580 485 520 455Z" fill="#fff"/>
-          <ellipse cx="410" cy="462" rx="24" ry="32" fill="#d51c91"/><ellipse cx="578" cy="450" rx="24" ry="32" fill="#d51c91"/>
-          <circle cx="416" cy="455" r="9" fill="#190d27"/><circle cx="584" cy="443" r="9" fill="#190d27"/>
-          <path d="M345 420 Q400 385 455 420 M515 410 Q575 380 635 415" fill="none" stroke="#552044" stroke-width="13" stroke-linecap="round"/>
-          <path d="M475 500 Q455 550 490 558" fill="none" stroke="#bd648e" stroke-width="7" stroke-linecap="round"/>
-          <path d="M445 600 Q500 625 550 590" fill="none" stroke="#9b285f" stroke-width="10" stroke-linecap="round"/>
-          <path d="M260 720 Q420 650 650 700 Q780 780 850 1200 L100 1200 Q150 880 260 720Z" fill="url(#coat)"/>
-          <path d="M260 730 Q350 670 430 730 L520 900 L300 1000 L190 850Z" fill="#a62b82" opacity=".8"/>
-          <path d="M610 720 Q700 690 780 820 L700 1000 L530 900Z" fill="#5c174e"/>
-          <path d="M360 760 L455 900 L550 760" fill="none" stroke="#ff73d0" stroke-width="13"/>
-          <path d="M220 190 Q110 420 200 780 M710 160 Q860 420 760 800" fill="none" stroke="#ffb5e9" stroke-width="22" opacity=".8"/>
-          <path d="M760 250 l45 -70 l45 70 l-45 70Z" fill="#ff4fc5" stroke="#ffd1ef" stroke-width="8"/>
-          <circle cx="770" cy="670" r="12" fill="#ff73d0"/><circle cx="180" cy="880" r="9" fill="#ff73d0"/>
-        </svg>"""
-        val encoded = android.util.Base64.encodeToString(svg.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
-        val css = """
-          (function(){
-            const styleId='albionAnimeTheme';
-            let s=document.getElementById(styleId);
-            if(!s){s=document.createElement('style');s.id=styleId;document.head.appendChild(s);}
-            s.textContent=`
-              :root{color-scheme:dark;--pink:#f044b8;--pink2:#ff83d6;--violet:#5b175f;--panel:rgba(17,7,25,.78)}
-              html,body{min-height:100%;background:#090510!important;color:#fff!important}
-              body{position:relative;isolation:isolate;background:linear-gradient(90deg,rgba(8,3,15,.96) 0%,rgba(10,4,17,.83) 52%,rgba(10,4,17,.36) 100%)!important;font-family:Arial,'Segoe UI',sans-serif!important}
-              body:before{content:'';position:fixed;inset:0;z-index:-2;pointer-events:none;background-image:linear-gradient(90deg,rgba(8,3,15,.88) 0%,rgba(8,3,15,.66) 43%,rgba(8,3,15,.12) 100%),url(data:image/svg+xml;base64,$encoded);background-size:cover;background-position:center right;background-repeat:no-repeat;opacity:1}
-              body:after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 82% 18%,rgba(255,40,185,.24),transparent 38%),linear-gradient(180deg,transparent 65%,rgba(8,3,15,.55))}
-              #albionTopTabs{position:relative!important;z-index:20!important;background:transparent!important}
-              header,nav,.tab,.toolbar,.tabs,.topbar,.navbar{background:rgba(13,5,20,.72)!important;backdrop-filter:blur(12px)!important}
-              main,.container,.content,.page,.section,.panel,.card,[class*=card],[class*=panel],[class*=section]{background-color:rgba(13,7,22,.68)!important;color:#fff!important;border:1px solid rgba(238,77,194,.48)!important;border-radius:18px!important;backdrop-filter:blur(9px)!important;box-shadow:0 8px 28px rgba(0,0,0,.24),0 0 16px rgba(238,50,180,.09)!important}
-              button,[role=button],.btn{border-radius:14px!important;background:linear-gradient(135deg,#c3239a 0%,#67145f 100%)!important;color:#fff!important;border:1px solid #f45bc7!important;box-shadow:0 0 13px rgba(242,58,187,.25)!important}
-              button:active,[role=button]:active{filter:brightness(1.22)!important;transform:scale(.98)}
-              input,select,textarea{background:rgba(18,8,27,.92)!important;color:#fff!important;border:1px solid #d34eae!important;border-radius:13px!important}
-              input::placeholder,textarea::placeholder{color:#c7a8c4!important}
-              a{color:#ff91dc!important}
-              h1,h2,h3{color:#ffd5f2!important;text-shadow:0 0 14px rgba(255,66,194,.38)}
-              video,iframe,.video-container,[class*=video]{border:2px solid #ef50bd!important;border-radius:18px!important;box-shadow:0 0 20px rgba(241,54,184,.24)!important}
-              img{border-radius:12px}
-              #albionRandomImagePage{background:transparent!important}
-              #albionRandomImagePage video,#albionRandomImagePage img{max-width:100%!important}
-              ::-webkit-scrollbar{width:6px;height:6px}
-              ::-webkit-scrollbar-thumb{background:#c52c9e;border-radius:8px}
-              @media(min-width:700px){
-                body{padding-left:12px!important}
-                main,.container,.content{max-width:920px}
-              }
-            `;
-          })();
-        """.trimIndent()
+<defs><linearGradient id="skin" x2="1" y2="1"><stop stop-color="#e6c5ad"/><stop offset="1" stop-color="#55403d"/></linearGradient><linearGradient id="hair" x2="1" y2="1"><stop stop-color="#d0ccc4"/><stop offset=".5" stop-color="#737a7d"/><stop offset="1" stop-color="#20272d"/></linearGradient><linearGradient id="coat" x2="0" y2="1"><stop stop-color="#656457"/><stop offset="1" stop-color="#10171c"/></linearGradient><filter id="blur"><feGaussianBlur stdDeviation="24"/></filter></defs>
+<rect width="900" height="1200" fill="#080d13"/><ellipse cx="600" cy="500" rx="330" ry="470" fill="#98705f" opacity=".3" filter="url(#blur)"/>
+<path d="M230 1200Q140 850 190 500Q140 170 390 60Q650 -40 790 220Q890 530 800 1200Z" fill="url(#hair)"/>
+<path d="M300 410Q275 210 440 150Q600 95 690 250Q750 390 670 570Q610 700 470 690Q325 650 300 410Z" fill="url(#skin)"/>
+<path d="M265 420Q220 160 420 70Q620 -25 750 180Q780 270 730 410Q680 260 625 245Q570 150 500 205Q410 155 350 310Z" fill="url(#hair)"/>
+<path d="M320 280Q250 480 345 650Q240 610 225 440Q230 220 370 120Z" fill="#c0bdb5" opacity=".7"/><path d="M650 190Q780 350 700 630L625 730Q690 480 620 330Z" fill="#444b50"/>
+<path d="M365 395Q410 355 455 395M535 385Q580 345 625 390" fill="none" stroke="#51413e" stroke-width="13" stroke-linecap="round"/><path d="M375 430Q410 405 447 432Q410 455 375 430ZM540 420Q580 398 615 422Q580 448 540 420Z" fill="#e0cbbd"/><ellipse cx="412" cy="430" rx="10" ry="14" fill="#252526"/><ellipse cx="578" cy="420" rx="10" ry="14" fill="#252526"/>
+<path d="M495 435Q465 510 500 530" fill="none" stroke="#795c53" stroke-width="10"/><path d="M455 575Q505 602 552 568" fill="none" stroke="#634641" stroke-width="12"/>
+<path d="M210 710Q330 650 450 680Q590 635 730 710Q850 850 900 1200H70Q110 880 210 710Z" fill="url(#coat)"/><path d="M350 675Q420 650 490 700L560 1200H245Q300 900 350 675Z" fill="#6d6259"/><path d="M275 720Q360 680 420 725L490 920L350 1010L205 830Z" fill="#444941"/><path d="M610 700Q700 670 770 770L690 1000L530 900Z" fill="#343b3b"/>
+<g stroke="#c3d8e3" stroke-width="4" opacity=".28"><path d="M0 0L900 1200M90 0L650 1200M250 0L800 1200M480 0L900 900M700 0L250 1200M850 0L400 1200M120 0L0 420M820 0L620 590M540 0L350 530M900 170L720 700"/></g><g fill="#d9e7ed" opacity=".55"><circle cx="330" cy="300" r="7"/><circle cx="470" cy="360" r="6"/><circle cx="615" cy="310" r="8"/><circle cx="390" cy="560" r="6"/><circle cx="560" cy="650" r="8"/></g><path d="M0 1040Q250 990 480 1080T900 1040V1200H0Z" fill="#05090e" opacity=".55"/>
+</svg>""".trimIndent()
         target.evaluateJavascript(css, null)
     }
 
