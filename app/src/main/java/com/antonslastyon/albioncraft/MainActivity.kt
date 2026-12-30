@@ -1704,7 +1704,29 @@ class MainActivity : Activity() {
                                         imagePage.id = 'albionRandomImagePage';
                                         document.body.appendChild(imagePage);
                                     }
-                                    imagePage.style.cssText = 'display:none;box-sizing:border-box;max-width:900px;margin:18px auto;padding:18px;color:#eef3ff;background:#101b2d;min-height:75vh;border-radius:18px';
+                                    imagePage.style.cssText = 'display:none;box-sizing:border-box;max-width:900px;margin:18px auto;padding:18px;color:#fff0fa;background:radial-gradient(ellipse at top,#42152f 0%,#1b1024 48%,#0d0a16 100%);min-height:75vh;border:1px solid #a83276;border-radius:22px;box-shadow:0 0 28px rgba(236,72,153,.22)';
+                                    if (!document.getElementById('albionAdultThemeStyle')) {
+                                        const theme = document.createElement('style');
+                                        theme.id = 'albionAdultThemeStyle';
+                                        theme.textContent = `
+                                          #albionRandomImagePage {font-family:system-ui,-apple-system,sans-serif!important}
+                                          #albionRandomImagePage h2 {color:#ff8acb!important;text-shadow:0 0 16px rgba(236,72,153,.45);letter-spacing:.3px}
+                                          #albionRandomImagePage p,#albionRandomImagePage small {color:#d9b5cf!important}
+                                          #albionRandomImagePage input,#albionRandomImagePage select {background:#160d1d!important;color:#fff0fa!important;border:1px solid #71345e!important;border-radius:11px!important;outline:none}
+                                          #albionRandomImagePage input:focus,#albionRandomImagePage select:focus {border-color:#ff65b5!important;box-shadow:0 0 0 2px rgba(255,101,181,.18)}
+                                          #albionRandomImagePage button {border:1px solid #a83c7e!important;border-radius:12px!important;background:linear-gradient(135deg,#7e245d,#451735)!important;color:#fff!important;box-shadow:0 4px 14px rgba(0,0,0,.24);font-weight:700;transition:filter .15s,transform .15s}
+                                          #albionRandomImagePage button:active {transform:scale(.98);filter:brightness(1.2)}
+                                          #albionRandomImagePage #adultSearchNow,#albionRandomImagePage #adultConfirm {background:linear-gradient(135deg,#ff65b5,#c02678)!important;border-color:#ff9bd1!important;color:#210d1b!important}
+                                          #albionRandomImagePage #adultBuba {background:linear-gradient(135deg,#a855f7,#7027a8)!important;border-color:#d5a5ff!important}
+                                          #albionRandomImagePage #adultFavoriteToggle {background:linear-gradient(135deg,#db2777,#9d174d)!important}
+                                          #albionRandomImagePage #adultFavoritesOpen {background:linear-gradient(135deg,#54234d,#32162f)!important}
+                                          #albionRandomImagePage #adultStatus {color:#ffacd8!important}
+                                          #albionRandomImagePage #adultPrompt {background:#160d1d!important;border:1px solid #71345e!important;color:#fce7f3!important}
+                                          #albionRandomImagePage #adultGate {background:rgba(8,3,12,.94)!important;backdrop-filter:blur(10px)}
+                                          #albionRandomImagePage #adultGate > div {background:linear-gradient(145deg,#321329,#160d1d)!important;border:1px solid #d9469a!important;box-shadow:0 0 32px rgba(236,72,153,.28)}
+                                        `;
+                                        document.head.appendChild(theme);
+                                    }
                                     if (imagePage.querySelector('#adultSearchNow')) return imagePage;
                                     imagePage.innerHTML = `
                                       <h2 style="margin:0 0 8px">Random search · 18+</h2>
