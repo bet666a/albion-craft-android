@@ -324,7 +324,7 @@ class MainActivity : Activity() {
                     val script = """
                         (function(){
                           const statusEl=document.getElementById('adultStatus');
-                          if(statusEl) statusEl.textContent=\${org.json.JSONObject.quote(statusText)};
+                          if(statusEl) statusEl.textContent=$safeStatus;
                           let box=document.getElementById('adultEmbedResults');
                           if(!box){box=document.createElement('section');box.id='adultEmbedResults';box.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:14px 0 24px;';
                             if(statusEl) statusEl.insertAdjacentElement('afterend',box); else document.body.appendChild(box);}
