@@ -1827,7 +1827,7 @@ class MainActivity : Activity() {
                                     let bubaMode = false, randomTagMode = false, latestGifMode = false;
                                     let allowed = false, mode = 'image';
                                     const $ = id => imagePage.querySelector('#'+id);
-                                    $('adultConfirm').onclick = () => { allowed=true; $('adultGate').style.display='none'; $('adultStatus').textContent='Возраст подтверждён. Нажми «дрочить!»'; };
+                                    $('adultConfirm').onclick = () => { allowed=true; $('adultGate').style.display='none'; $('adultStatus').textContent='Загружаю самое новое видео с RedGIFs…'; latestGifMode=true; bubaMode=false; randomTagMode=false; setTimeout(()=>$('adultSearchNow').click(),180); };
                                     $('adultFindCreator').onclick = () => {
                                       const name=$('adultCreatorName').value.trim();
                                       if(!name){$('adultStatus').textContent='Enter a creator or stage name first.';return;}
@@ -2070,7 +2070,7 @@ class MainActivity : Activity() {
         addTab("Калькулятор", "craft")
         addTab("Киллборд", "pvp")
         addTab("Картинка", "image")
-        selectPage("craft")
+        selectPage("image")
         return bar
     }
 
