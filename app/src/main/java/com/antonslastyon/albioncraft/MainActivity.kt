@@ -2074,6 +2074,59 @@ class MainActivity : Activity() {
         return bar
     }
 
+    private fun injectAnimeTheme(target: WebView) {
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200">
+          <defs>
+            <linearGradient id="hair" x2="1" y2="1"><stop stop-color="#ffb4e7"/><stop offset=".48" stop-color="#ed42b7"/><stop offset="1" stop-color="#67105f"/></linearGradient>
+            <linearGradient id="skin" x2=".8" y2="1"><stop stop-color="#ffe0ed"/><stop offset="1" stop-color="#d987b4"/></linearGradient>
+            <linearGradient id="coat" x2="0" y2="1"><stop stop-color="#35203f"/><stop offset="1" stop-color="#090812"/></linearGradient>
+            <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+          </defs>
+          <ellipse cx="555" cy="530" rx="330" ry="430" fill="#ed38b5" opacity=".16" filter="url(#glow)"/>
+          <path d="M250 1120 Q120 820 190 430 Q190 110 470 75 Q790 35 820 390 Q900 820 760 1200Z" fill="url(#hair)"/>
+          <path d="M270 490 Q230 260 430 190 Q630 110 740 320 Q770 500 620 660 Q560 790 420 720 Q280 660 270 490Z" fill="url(#skin)"/>
+          <path d="M205 520 Q170 180 430 100 Q710 10 820 310 Q690 210 610 270 Q510 120 400 290 Q320 390 205 520Z" fill="url(#hair)"/>
+          <path d="M250 410 Q330 220 440 240 Q385 365 420 485 Q350 410 300 570Z" fill="#ff9bdd"/>
+          <path d="M520 235 Q690 160 755 390 Q720 535 650 590 Q695 390 520 235Z" fill="#8d176f"/>
+          <path d="M350 465 Q405 420 455 463 Q408 490 350 465Z" fill="#fff"/>
+          <path d="M520 455 Q575 410 625 450 Q580 485 520 455Z" fill="#fff"/>
+          <ellipse cx="410" cy="462" rx="24" ry="32" fill="#d51c91"/><ellipse cx="578" cy="450" rx="24" ry="32" fill="#d51c91"/>
+          <circle cx="416" cy="455" r="9" fill="#190d27"/><circle cx="584" cy="443" r="9" fill="#190d27"/>
+          <path d="M345 420 Q400 385 455 420 M515 410 Q575 380 635 415" fill="none" stroke="#552044" stroke-width="13" stroke-linecap="round"/>
+          <path d="M475 500 Q455 550 490 558" fill="none" stroke="#bd648e" stroke-width="7" stroke-linecap="round"/>
+          <path d="M445 600 Q500 625 550 590" fill="none" stroke="#9b285f" stroke-width="10" stroke-linecap="round"/>
+          <path d="M260 720 Q420 650 650 700 Q780 780 850 1200 L100 1200 Q150 880 260 720Z" fill="url(#coat)"/>
+          <path d="M260 730 Q350 670 430 730 L520 900 L300 1000 L190 850Z" fill="#a62b82" opacity=".8"/>
+          <path d="M610 720 Q700 690 780 820 L700 1000 L530 900Z" fill="#5c174e"/>
+          <path d="M360 760 L455 900 L550 760" fill="none" stroke="#ff73d0" stroke-width="13"/>
+          <path d="M220 190 Q110 420 200 780 M710 160 Q860 420 760 800" fill="none" stroke="#ffb5e9" stroke-width="22" opacity=".8"/>
+          <path d="M760 250 l45 -70 l45 70 l-45 70Z" fill="#ff4fc5" stroke="#ffd1ef" stroke-width="8"/>
+          <circle cx="770" cy="670" r="12" fill="#ff73d0"/><circle cx="180" cy="880" r="9" fill="#ff73d0"/>
+        </svg>"""
+        val encoded = android.util.Base64.encodeToString(svg.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP)
+        val css = """
+          (function(){
+            if(document.getElementById('albionAnimeTheme')) return;
+            const s=document.createElement('style');s.id='albionAnimeTheme';
+            s.textContent=`
+              html,body{background:#090510!important;color:#fff!important}
+              body{position:relative;isolation:isolate;background:linear-gradient(110deg,rgba(8,4,17,.97) 0%,rgba(18,5,24,.90) 48%,rgba(10,4,18,.58) 100%)!important}
+              body:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(90deg,rgba(9,4,16,.96) 0%,rgba(9,4,16,.76) 42%,rgba(9,4,16,.20) 100%),url(data:image/svg+xml;base64,$encoded);background-size:cover;background-position:center right;background-repeat:no-repeat;opacity:.98}
+              body:after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 82% 20%,rgba(255,48,190,.20),transparent 38%),linear-gradient(180deg,transparent 70%,rgba(8,3,15,.72))}
+              button,[role=button],input,select{border-radius:14px!important}
+              button{background:linear-gradient(135deg,#b51b91,#4a124f)!important;color:#fff!important;border:1px solid #f45bc7!important;box-shadow:0 0 12px rgba(242,58,187,.20)!important}
+              input,select,textarea{background:rgba(18,9,27,.88)!important;color:#fff!important;border:1px solid #c94cae!important}
+              header,nav,.tab,.card,.panel,.container,.section,.toolbar,[class*=card],[class*=panel]{background-color:rgba(13,7,21,.76)!important;color:#fff!important;border-color:rgba(236,76,193,.55)!important;backdrop-filter:blur(10px)}
+              a{color:#ff91dc!important}
+              h1,h2,h3{color:#ffd5f2!important;text-shadow:0 0 14px rgba(255,66,194,.35)}
+              ::-webkit-scrollbar-thumb{background:#b52b91;border-radius:8px}
+            `;
+            document.head.appendChild(s);
+          })();
+        """.trimIndent()
+        target.evaluateJavascript(css, null)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -2160,8 +2213,10 @@ class MainActivity : Activity() {
                         try {
                             val recipeData = assets.open("enchanted-recipes.json").bufferedReader().use { it.readText() }
                             view.evaluateJavascript("window.albionEnchantedRecipes = $recipeData;\n$enhancements", null)
+                            injectAnimeTheme(view)
                         } catch (error: Exception) {
                             view.evaluateJavascript(enhancements, null)
+                            injectAnimeTheme(view)
                         }
                     }
                 }
