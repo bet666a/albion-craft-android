@@ -1815,24 +1815,6 @@ class MainActivity : Activity() {
                                     $('adultBuba').onclick = () => { bubaMode=true; randomTagMode=false; $('adultSearchNow').click(); };
                                     $('adultRandomTag').onclick = () => { randomTagMode=true; bubaMode=false; $('adultSearchNow').click(); };
                                     $('adultLatestGif').onclick = () => { latestGifMode=true; bubaMode=false; randomTagMode=false; $('adultSearchNow').click(); };
-                                    const readFavorites=()=>{try{return JSON.parse(localStorage.getItem('albionFavoriteMedia')||'[]').filter(x=>x&&typeof x.url==='string');}catch(e){return[];}};
-                                    const writeFavorites=list=>{localStorage.setItem('albionFavoriteMedia',JSON.stringify(list));$('adultFavoritesOpen').textContent='Избранное ('+list.length+')';};
-                                    const refreshFavoriteButton=()=>{const list=readFavorites();$('adultFavoritesOpen').textContent='Избранное ('+list.length+')';const current=mediaCandidates[mediaIndex];$('adultFavoriteToggle').textContent=list.some(x=>x.url===current)?'♥ Убрать из избранного':'♡ В избранное';};
-                                    writeFavorites(readFavorites());
-                                    $('adultFavoriteToggle').onclick=()=>{
-                                      const url=mediaCandidates[mediaIndex];if(!url){$('adultStatus').textContent='Сначала открой ролик.';return;}
-                                      const list=readFavorites();const at=list.findIndex(x=>x.url===url);
-                                      if(at>=0){list.splice(at,1);$('adultStatus').textContent='Удалено из избранного.';}
-                                      else{list.unshift({url:url,addedAt:Date.now()});$('adultStatus').textContent='Добавлено в избранное.';}
-                                      writeFavorites(list);refreshFavoriteButton();
-                                    };
-                                    $('adultFavoritesOpen').onclick=()=>{
-                                      const list=readFavorites();
-                                      if(!list.length){$('adultStatus').textContent='Избранное пока пустое. Открой ролик и нажми «В избранное».';return;}
-                                      mediaCandidates=list.map(x=>x.url);$('adultPrompt').textContent='Избранное · '+list.length+' сохранённых роликов';
-                                      $('adultStatus').textContent='Твои сохранённые ролики. Листай кнопками выше.';
-                                      showCandidate(0);
-                                    };
                                     $('adultSearchNow').onclick = () => {
                                       if (!allowed) { $('adultGate').style.display='flex'; return; }
                                       let prompt;
@@ -1892,6 +1874,25 @@ class MainActivity : Activity() {
                                         $('adultNext').disabled=mediaIndex>=mediaCandidates.length-1;
                                         if(typeof refreshFavoriteButton==='function')refreshFavoriteButton();
                                       };
+                                      const readFavorites=()=>{try{return JSON.parse(localStorage.getItem('albionFavoriteMedia')||'[]').filter(x=>x&&typeof x.url==='string');}catch(e){return[];}};
+                                      const writeFavorites=list=>{localStorage.setItem('albionFavoriteMedia',JSON.stringify(list));$('adultFavoritesOpen').textContent='Избранное ('+list.length+')';};
+                                      const refreshFavoriteButton=()=>{const list=readFavorites();$('adultFavoritesOpen').textContent='Избранное ('+list.length+')';const current=mediaCandidates[mediaIndex];$('adultFavoriteToggle').textContent=list.some(x=>x.url===current)?'♥ Убрать из избранного':'♡ В избранное';};
+                                      writeFavorites(readFavorites());
+                                      $('adultFavoriteToggle').onclick=()=>{
+                                        const url=mediaCandidates[mediaIndex];if(!url){$('adultStatus').textContent='Сначала открой ролик.';return;}
+                                        const list=readFavorites();const at=list.findIndex(x=>x.url===url);
+                                        if(at>=0){list.splice(at,1);$('adultStatus').textContent='Удалено из избранного.';}
+                                        else{list.unshift({url:url,addedAt:Date.now()});$('adultStatus').textContent='Добавлено в избранное.';}
+                                        writeFavorites(list);refreshFavoriteButton();
+                                      };
+                                      $('adultFavoritesOpen').onclick=()=>{
+                                        const list=readFavorites();
+                                        if(!list.length){$('adultStatus').textContent='Избранное пока пустое. Открой ролик и нажми «В избранное».';return;}
+                                        mediaCandidates=list.map(x=>x.url);$('adultPrompt').textContent='Избранное · '+list.length+' сохранённых роликов';
+                                        $('adultStatus').textContent='Твои сохранённые ролики. Листай кнопками выше.';
+                                        showCandidate(0);
+                                      };
+  
                                       const navigateCandidate=(step)=>{
                                         const target=mediaIndex+step;
                                         if(target>=0&&target<mediaCandidates.length)showCandidate(target);
