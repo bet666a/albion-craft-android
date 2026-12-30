@@ -233,71 +233,90 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    // AdultEmbed database browse API. Uses documented browse filters and response schema.
+    // AdultEmbed official browse API. Render result cards and the provider's iframe player.
     private fun startAdultEmbedApiSearch(query: String, requestId: Int) {
         Thread {
             try {
                 val raw = query.trim().take(160)
-                val params = if (raw.isBlank()) "orientation=all&sort=popular&page=1&page_size=40"
-                    else "orientation=all&sort=popular&page=1&page_size=40&search=" +
-                        java.net.URLEncoder.encode(raw, "UTF-8")
-                val url = "https://adultembed.com/api/database/browse/?" + params
-                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                val params = "orientation=all&sort=popular&page=1&page_size=40" +
+                    if (raw.isBlank()) "" else "&search=" + java.net.URLEncoder.encode(raw, "UTF-8")
+                val connection = java.net.URL("https://adultembed.com/api/database/browse/?" + params).openConnection() as java.net.HttpURLConnection
                 val root = try {
-                    c.requestMethod = "GET"
-                    c.connectTimeout = 15000
-                    c.readTimeout = 25000
-                    c.setRequestProperty("Accept", "application/json")
-                    c.setRequestProperty("User-Agent", "AlbionCraftAndroid/1.1")
-                    c.setRequestProperty("X-Site-URL", "https://github.com/bet666a/albion-craft-android")
-                    val code = c.responseCode
-                    val stream = if (code in 200..299) c.inputStream else c.errorStream
+                    connection.requestMethod = "GET"
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 25000
+                    connection.setRequestProperty("Accept", "application/json")
+                    connection.setRequestProperty("User-Agent", "AlbionCraftAndroid/1.2")
+                    connection.setRequestProperty("X-Site-URL", "https://github.com/bet666a/albion-craft-android")
+                    val code = connection.responseCode
+                    val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                     val body = stream.bufferedReader().use { it.readText() }
-                    if (code !in 200..299) throw IllegalStateException("AdultEmbed HTTP " + code + ": " + body.take(160))
+                    if (code !in 200..299) throw IllegalStateException("AdultEmbed HTTP " + code + ": " + body.take(220))
                     org.json.JSONObject(body)
-                } finally { c.disconnect() }
+                } finally { connection.disconnect() }
 
-                val results = root.optJSONArray("results") ?: org.json.JSONArray()
-                val thumbnails = org.json.JSONArray()
-                val playable = org.json.JSONArray()
+                val source = root.optJSONArray("results") ?: org.json.JSONArray()
+                val cards = org.json.JSONArray()
                 val seen = hashSetOf<String>()
-                for (i in 0 until results.length()) {
-                    val item = results.optJSONObject(i) ?: continue
+                for (i in 0 until source.length()) {
+                    val item = source.optJSONObject(i) ?: continue
                     val id = item.optString("id").trim()
                     val title = item.optString("title").trim()
+                    if (!id.matches(Regex("[0-9]+")) || title.isBlank() || !seen.add(id)) continue
                     val thumbnail = item.optString("thumbnail").trim()
-                    if (id.isBlank() || title.isBlank() || !id.matches(Regex("[0-9]+"))) continue
-                    if (!thumbnail.startsWith("https://") || !seen.add(thumbnail)) continue
                     val metadata = (title + " " + item.optString("description")).lowercase()
                     if (listOf("underage", "schoolgirl", "rape", "non-consensual", "drugged", "passed out", "incest").any { metadata.contains(it) }) continue
-                    thumbnails.put(thumbnail)
-                    playable.put(org.json.JSONObject()
-                        .put("id", id)
-                        .put("title", title)
+                    cards.put(org.json.JSONObject()
+                        .put("id", id).put("title", title)
                         .put("duration", item.optString("duration"))
+                        .put("thumbnail", if (thumbnail.startsWith("https://")) thumbnail else "")
                         .put("player", "https://adultembed.com/player/embed/" + id + "/"))
                 }
 
                 runOnUiThread {
-                    if (requestId == activeGoogleSearchRequest) {
-                        if (thumbnails.length() > 0) sendGoogleImageCandidates(thumbnails.toString(), requestId)
-                        else sendGoogleImageResult("", requestId)
-                        if (::webView.isInitialized) {
-                            val status = if (thumbnails.length() > 0)
-                                "AdultEmbed · показано " + thumbnails.length() + " из " + root.optInt("count", results.length()) + " результатов"
-                            else "AdultEmbed: API вернул 0 результатов (HTTP 200). Попробуй более общий запрос."
-                            webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + org.json.JSONObject.quote(status) + ")", null)
-                        }
-                    }
+                    if (requestId != activeGoogleSearchRequest || !::webView.isInitialized) return@runOnUiThread
+                    sendGoogleImageResult("", requestId)
+                    val payload = org.json.JSONObject().put("results", cards).put("count", root.optInt("count", cards.length())).toString()
+                    val safePayload = org.json.JSONObject.quote(payload)
+                    val status = if (cards.length() > 0)
+                        "AdultEmbed · найдено " + root.optInt("count", cards.length()) + " · загружено " + cards.length()
+                    else "AdultEmbed · ничего не найдено. Попробуй изменить запрос."
+                    val script = """
+                        (function(){
+                          const status=document.getElementById('adultStatus');
+                          if(status) status.textContent=${org.json.JSONObject.quote(status)};
+                          let box=document.getElementById('adultEmbedResults');
+                          if(!box){box=document.createElement('section');box.id='adultEmbedResults';box.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:14px 0 24px;';
+                            if(status) status.insertAdjacentElement('afterend',box); else document.body.appendChild(box);}
+                          box.replaceChildren();
+                          const data=JSON.parse($safePayload);
+                          data.results.forEach(v=>{
+                            const card=document.createElement('article');
+                            card.style.cssText='min-width:0;padding:9px;border:1px solid #d34eae;border-radius:14px;background:rgba(15,7,23,.92);color:#fff;';
+                            if(v.thumbnail){const img=document.createElement('img');img.src=v.thumbnail;img.alt='';img.loading='lazy';img.style.cssText='width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;';card.appendChild(img);}
+                            const title=document.createElement('div');title.textContent=v.title;title.style.cssText='font-size:14px;line-height:1.35;margin:8px 0;';card.appendChild(title);
+                            if(v.duration){const dur=document.createElement('div');dur.textContent=v.duration;dur.style.cssText='font-size:12px;opacity:.75;margin-bottom:7px;';card.appendChild(dur);}
+                            const btn=document.createElement('button');btn.type='button';btn.textContent='▶ Смотреть';btn.style.cssText='width:100%;padding:10px;border-radius:10px;border:1px solid #f45bc7;background:#a71980;color:white;font-weight:700;';
+                            btn.addEventListener('click',()=>{
+                              const old=card.querySelector('iframe');if(old)old.remove();
+                              const frame=document.createElement('iframe');frame.src=v.player;frame.title=v.title;frame.allow='autoplay; fullscreen; encrypted-media';frame.allowFullscreen=true;
+                              frame.style.cssText='display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:9px;margin-top:8px;';
+                              card.appendChild(frame);btn.textContent='↻ Перезагрузить';
+                            });
+                            card.appendChild(btn);box.appendChild(card);
+                          });
+                          if(!data.results.length){const empty=document.createElement('div');empty.textContent='Нет результатов. Измени запрос.';empty.style.cssText='padding:14px;color:#ffd5f2;';box.appendChild(empty);}
+                        })();
+                    """.trimIndent()
+                    webView.evaluateJavascript(script, null)
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    if (requestId == activeGoogleSearchRequest) {
+                    if (requestId == activeGoogleSearchRequest && ::webView.isInitialized) {
                         sendGoogleImageResult("", requestId)
-                        if (::webView.isInitialized) {
-                            val msg = org.json.JSONObject.quote("AdultEmbed: " + (e.message ?: "ошибка сети"))
-                            webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
-                        }
+                        val msg = "AdultEmbed: " + (e.message ?: "ошибка сети")
+                        webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" +
+                            org.json.JSONObject.quote(msg) + ")", null)
                     }
                 }
             }
