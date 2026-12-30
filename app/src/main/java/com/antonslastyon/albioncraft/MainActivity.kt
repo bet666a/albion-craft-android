@@ -817,8 +817,8 @@ class MainActivity : Activity() {
                         return@runOnUiThread
                     }
                     val bytes = android.util.Base64.decode(base64Data, android.util.Base64.DEFAULT)
-                    val safeName = requestedName.substringAfterLast('/').substringAfterLast('\\\\')
-                        .replace(Regex("[\\\\/:*?\\"<>|]"), "_").take(120).ifBlank { "albion-video" }
+                    val safeName = requestedName.substringAfterLast('/')
+                        .filter { it.isLetterOrDigit() || it in " ._-()" }.take(120).ifBlank { "albion-video" }
                     val extension = when {
                         safeName.contains('.') -> ""
                         mimeType.contains("mp4") -> ".mp4"
