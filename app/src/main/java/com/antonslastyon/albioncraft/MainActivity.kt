@@ -309,7 +309,20 @@ class MainActivity : Activity() {
                 val q = if (rawQuery.isBlank()) "adult" else rawQuery.take(900)
                 activeAdultRawQuery = q.replace(Regex("\\s+"), " ").trim()
                 activeAdultRequestId = requestId
-                if (adultSearch) { startRedgifsApiSearch(q, requestId); return@runOnUiThread }
+                if (adultSearch) {
+                    val domain = sourceDomain.trim().lowercase().removePrefix("www.")
+                    val safeDomain = domain.takeIf { it.matches(Regex("[a-z0-9.-]+")) } ?: "redgifs.com"
+                    val encodedAdultQuery = java.net.URLEncoder.encode(q, "UTF-8")
+                    val siteQuery = java.net.URLEncoder.encode("site:" + safeDomain + " " + q, "UTF-8")
+                    val searchUrl = when (mediaType) {
+                        "gif" -> "https://www.google.com/search?tbm=vid&q=" + siteQuery
+                        "video" -> "https://www.google.com/search?tbm=vid&q=" + siteQuery
+                        else -> "https://www.google.com/search?tbm=isch&q=" + siteQuery
+                    }
+                    googleSearchWebView.evaluateJavascript("window.__albionMediaType=" + org.json.JSONObject.quote(if (mediaType == "image") "image" else "gif"), null)
+                    startHiddenAdultMediaSearch(searchUrl)
+                    return@runOnUiThread
+                }
                 val suppliedDomain = sourceDomain.trim().lowercase()
                 adultGifSourceIndex = adultGifSources.indexOf(suppliedDomain).let { if (it >= 0) it else 0 }
                 val encoded = java.net.URLEncoder.encode(q, "UTF-8")
