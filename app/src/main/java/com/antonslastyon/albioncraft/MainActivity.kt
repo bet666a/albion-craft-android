@@ -233,9 +233,77 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    // AdultEmbed v1: official JSON search endpoint; results are approved/playable API entries.
-    // Thumbnails are passed to the existing media grid. Each item also carries a permanent player URL
-    // in the status payload so the selected scene can be opened without scraping source pages.
+    // AdultEmbed database browse API. Uses documented browse filters and response schema.
+    private fun startAdultEmbedApiSearch(query: String, requestId: Int) {
+        Thread {
+            try {
+                val raw = query.trim().take(160)
+                val params = if (raw.isBlank()) "orientation=all&sort=popular&page=1&page_size=40"
+                    else "orientation=all&sort=popular&page=1&page_size=40&search=" +
+                        java.net.URLEncoder.encode(raw, "UTF-8")
+                val url = "https://adultembed.com/api/database/browse/?" + params
+                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                val root = try {
+                    c.requestMethod = "GET"
+                    c.connectTimeout = 15000
+                    c.readTimeout = 25000
+                    c.setRequestProperty("Accept", "application/json")
+                    c.setRequestProperty("User-Agent", "AlbionCraftAndroid/1.1")
+                    c.setRequestProperty("X-Site-URL", "https://github.com/bet666a/albion-craft-android")
+                    val code = c.responseCode
+                    val stream = if (code in 200..299) c.inputStream else c.errorStream
+                    val body = stream.bufferedReader().use { it.readText() }
+                    if (code !in 200..299) throw IllegalStateException("AdultEmbed HTTP " + code + ": " + body.take(160))
+                    org.json.JSONObject(body)
+                } finally { c.disconnect() }
+
+                val results = root.optJSONArray("results") ?: org.json.JSONArray()
+                val thumbnails = org.json.JSONArray()
+                val playable = org.json.JSONArray()
+                val seen = hashSetOf<String>()
+                for (i in 0 until results.length()) {
+                    val item = results.optJSONObject(i) ?: continue
+                    val id = item.optString("id").trim()
+                    val title = item.optString("title").trim()
+                    val thumbnail = item.optString("thumbnail").trim()
+                    if (id.isBlank() || title.isBlank() || !id.matches(Regex("[0-9]+"))) continue
+                    if (!thumbnail.startsWith("https://") || !seen.add(thumbnail)) continue
+                    val metadata = (title + " " + item.optString("description")).lowercase()
+                    if (listOf("underage", "schoolgirl", "rape", "non-consensual", "drugged", "passed out", "incest").any { metadata.contains(it) }) continue
+                    thumbnails.put(thumbnail)
+                    playable.put(org.json.JSONObject()
+                        .put("id", id)
+                        .put("title", title)
+                        .put("duration", item.optString("duration"))
+                        .put("player", "https://adultembed.com/player/embed/" + id + "/"))
+                }
+
+                runOnUiThread {
+                    if (requestId == activeGoogleSearchRequest) {
+                        if (thumbnails.length() > 0) sendGoogleImageCandidates(thumbnails.toString(), requestId)
+                        else sendGoogleImageResult("", requestId)
+                        if (::webView.isInitialized) {
+                            val status = if (thumbnails.length() > 0)
+                                "AdultEmbed · показано " + thumbnails.length() + " из " + root.optInt("count", results.length()) + " результатов"
+                            else "AdultEmbed: API вернул 0 результатов (HTTP 200). Попробуй более общий запрос."
+                            webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + org.json.JSONObject.quote(status) + ")", null)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (requestId == activeGoogleSearchRequest) {
+                        sendGoogleImageResult("", requestId)
+                        if (::webView.isInitialized) {
+                            val msg = org.json.JSONObject.quote("AdultEmbed: " + (e.message ?: "ошибка сети"))
+                            webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" + msg + ")", null)
+                        }
+                    }
+                }
+            }
+        }.start()
+    }
+
     private fun startAdultEmbedApiSearch(query: String, requestId: Int) {
         Thread {
             try {
