@@ -564,21 +564,39 @@ class MainActivity : Activity() {
             }
         }
 
-        @JavascriptInterface fun saveAdultFavorites(json: String) {
-            val safeJson = try { org.json.JSONArray(json).toString() } catch (_: Exception) { return }
-            synchronized(this@MainActivity) {
+        @JavascriptInterface fun saveAdultFavorites(json: String): String {
+            val safeJson = try { org.json.JSONArray(json).toString() } catch (e: Exception) {
+                return "ERROR: invalid JSON"
+            }
+            return synchronized(this@MainActivity) {
                 try {
                     val target = java.io.File(filesDir, "albion_adult_favorites.json")
                     val temp = java.io.File(filesDir, "albion_adult_favorites.tmp")
                     temp.writeText(safeJson, Charsets.UTF_8)
-                    if (target.exists()) target.delete()
-                    if (!temp.renameTo(target)) {
-                        target.writeText(safeJson, Charsets.UTF_8)
-                        temp.delete()
-                    }
-                    getSharedPreferences("albion_adult_media", MODE_PRIVATE)
+                    java.nio.file.Files.move(
+                        temp.toPath(), target.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                    )
+                    val prefsSaved = getSharedPreferences("albion_adult_media", MODE_PRIVATE)
                         .edit().putString("favorites_v1", safeJson).commit()
-                } catch (_: Exception) { }
+                    if (!prefsSaved) "ERROR: preferences write failed"
+                    else "OK:" + org.json.JSONArray(safeJson).length()
+                } catch (e: Exception) {
+                    runCatching { java.io.File(filesDir, "albion_adult_favorites.tmp").delete() }
+                    "ERROR: " + (e.message ?: e.javaClass.simpleName)
+                }
+            }
+        }
+
+        @JavascriptInterface fun getFavoriteStorageStatus(): String {
+            return synchronized(this@MainActivity) {
+                try {
+                    val file = java.io.File(filesDir, "albion_adult_favorites.json")
+                    val raw = if (file.exists()) file.readText(Charsets.UTF_8)
+                        else getSharedPreferences("albion_adult_media", MODE_PRIVATE).getString("favorites_v1", "[]") ?: "[]"
+                    "READ_OK:" + org.json.JSONArray(raw).length() + ":file=" + file.exists()
+                } catch (e: Exception) { "READ_ERROR:" + (e.message ?: e.javaClass.simpleName) }
             }
         }
 
@@ -1949,8 +1967,17 @@ class MainActivity : Activity() {
                                         const clean=Array.isArray(list)?list.filter(x=>x&&typeof x.url==='string'):[];
                                         const json=JSON.stringify(clean);
                                         try{localStorage.setItem('albionFavoriteMedia',json);}catch(e){}
-                                        try{if(window.AlbionBridge&&window.AlbionBridge.saveAdultFavorites)window.AlbionBridge.saveAdultFavorites(json);}catch(e){}
+                                        let result='ERROR: Android storage bridge unavailable';
+                                        try{
+                                          if(window.AlbionBridge&&window.AlbionBridge.saveAdultFavorites)
+                                            result=String(window.AlbionBridge.saveAdultFavorites(json)||'ERROR: empty response');
+                                        }catch(e){result='ERROR: '+(e.message||String(e));}
                                         $('adultFavoritesOpen').textContent='Избранное ('+clean.length+')';
+                                        if(result.startsWith('OK:'))
+                                          $('adultStatus').textContent='СОХРАНЕНО НА УСТРОЙСТВО: '+clean.length+' · '+result;
+                                        else
+                                          $('adultStatus').textContent='ОШИБКА СОХРАНЕНИЯ: '+result;
+                                        return result;
                                       };
                                       const refreshFavoriteButton=()=>{const list=readFavorites();$('adultFavoritesOpen').textContent='Избранное ('+list.length+')';const current=mediaCandidates[mediaIndex];$('adultFavoriteToggle').textContent=list.some(x=>x.url===current)?'♥ Убрать из избранного':'♡ В избранное';};
                                       writeFavorites(readFavorites());
