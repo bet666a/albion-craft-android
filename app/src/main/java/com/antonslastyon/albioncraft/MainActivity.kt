@@ -239,56 +239,25 @@ class MainActivity : Activity() {
             try {
                 val raw = query.trim().take(100)
                 val encoded = java.net.URLEncoder.encode(raw, "UTF-8")
-                val hosts = listOf("https://adultembed.com", "https://pornalizer.app")
-                var root: org.json.JSONObject? = null
-                var lastError = "No response"
-                for (host in hosts) {
-                    try {
-                        val url = host + "/api/v1/search?query=" + encoded +
-                            "&orientation=all&quality=all&sort=newest&page=1&per_page=40&lang=ru"
-                        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                        try {
-                            c.requestMethod = "GET"
-                            c.connectTimeout = 12000
-                            c.readTimeout = 20000
-                            c.instanceFollowRedirects = true
-                            c.setRequestProperty("Accept", "application/json")
-                            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
-                            c.setRequestProperty("Referer", "https://adultembed.com/")
-                            c.setRequestProperty("X-Site-URL", "https://github.com/bet666a/albion-craft-android")
-                            val code = c.responseCode
-                            val stream = if (code in 200..299) c.inputStream else c.errorStream
-                            val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                            if (code !in 200..299) throw IllegalStateException("HTTP " + code + ": " + body.take(180))
-                            val parsed = org.json.JSONObject(body)
-                            if (parsed.optJSONArray("results") == null) throw IllegalStateException("API response has no results")
-                            root = parsed
-                            break
-                        } finally { c.disconnect() }
-                    } catch (e: Exception) { lastError = e.message ?: "network error" }
-                }
-
-                // Fallback: classic browse endpoint, also documented by AdultEmbed.
-                if (root == null) {
-                    val url = "https://adultembed.com/api/database/browse/?orientation=all&sort=newest&page=1&page_size=40&search=" + encoded
-                    val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                    try {
-                        c.requestMethod = "GET"
-                        c.connectTimeout = 12000
-                        c.readTimeout = 20000
-                        c.instanceFollowRedirects = true
-                        c.setRequestProperty("Accept", "application/json")
-                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
-                        c.setRequestProperty("X-Site-URL", "https://github.com/bet666a/albion-craft-android")
-                        val code = c.responseCode
-                        val stream = if (code in 200..299) c.inputStream else c.errorStream
-                        val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                        if (code !in 200..299) throw IllegalStateException("Classic API HTTP " + code + ": " + body.take(180) + " · v1: " + lastError)
-                        root = org.json.JSONObject(body)
-                    } finally { c.disconnect() }
-                }
-
-                val data = root ?: throw IllegalStateException(lastError)
+                // Official documented browse/search endpoint. Avoid third-party mirrors:
+                // their player URLs can point to unrelated domains and fail inside Android WebView.
+                val url = "https://adultembed.com/api/database/browse/?orientation=all&sort=newest&page=1&page_size=40&search=" + encoded
+                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                val data = try {
+                    c.requestMethod = "GET"
+                    c.connectTimeout = 15000
+                    c.readTimeout = 25000
+                    c.instanceFollowRedirects = true
+                    c.setRequestProperty("Accept", "application/json")
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+                    c.setRequestProperty("X-Site-URL", "https://github.com/bet666a/albion-craft-android")
+                    val code = c.responseCode
+                    val stream = if (code in 200..299) c.inputStream else c.errorStream
+                    val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                    if (code !in 200..299) throw IllegalStateException("AdultEmbed API HTTP " + code + ": " + body.take(220))
+                    org.json.JSONObject(body)
+                } finally { c.disconnect() }
+                if (data.optJSONArray("results") == null) throw IllegalStateException("AdultEmbed API: отсутствует список результатов")
                 val source = data.optJSONArray("results") ?: org.json.JSONArray()
                 val cards = org.json.JSONArray()
                 val seen = hashSetOf<String>()
@@ -298,9 +267,8 @@ class MainActivity : Activity() {
                     val title = item.optString("title").trim()
                     if (id.isBlank() || title.isBlank() || !seen.add(id)) continue
                     val thumb = item.optString("thumbnail").ifBlank { item.optString("poster") }.trim()
-                    val embed = item.optJSONObject("embed")
-                    val player = embed?.optString("url")?.takeIf { it.startsWith("https://") }
-                        ?: "https://adultembed.com/player/embed/" + id + "/"
+                    // Use AdultEmbed's canonical permanent player URL, never a third-party embed URL.
+                    val player = "https://adultembed.com/player/embed/" + id + "/"
                     val duration = item.optString("duration").ifBlank {
                         val seconds = item.optInt("duration_seconds", 0)
                         if (seconds > 0) "%d:%02d".format(java.util.Locale.US, seconds / 60, seconds % 60) else ""
@@ -351,8 +319,9 @@ class MainActivity : Activity() {
                     if (requestId == activeGoogleSearchRequest && ::webView.isInitialized) {
                         sendGoogleImageResult("", requestId)
                         val msg = "AdultEmbed: " + (e.message ?: "network error")
-                        webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" +
-                            org.json.JSONObject.quote(msg) + ")", null)
+                        val safeMsg = org.json.JSONObject.quote(msg)
+                        webView.evaluateJavascript("(function(){var s=document.getElementById('adultStatus');if(s)s.textContent=" +
+                            safeMsg + ";if(typeof window.__albionAdultSearchError==='function')window.__albionAdultSearchError(" + safeMsg + ");})()", null)
                     }
                 }
             }
