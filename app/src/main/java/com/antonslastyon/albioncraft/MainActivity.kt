@@ -250,7 +250,7 @@ class MainActivity : Activity() {
                     val url = "https://adultembed.com/api/v1/search?" + params +
                         "&orientation=all&quality=complete&sort=popular&page=1&per_page=40&lang=ru"
                     val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                    try {
+                    return try {
                         c.requestMethod = "GET"
                         c.connectTimeout = 15000
                         c.readTimeout = 20000
