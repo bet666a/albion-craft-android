@@ -808,6 +808,49 @@ class MainActivity : Activity() {
             }
         }
 
+
+        @JavascriptInterface fun saveDownloadedBlob(base64Data: String, mimeType: String, requestedName: String) {
+            runOnUiThread {
+                try {
+                    if (base64Data.isBlank() || base64Data.length > 180_000_000) {
+                        android.widget.Toast.makeText(this@MainActivity, "Файл пустой или слишком большой", android.widget.Toast.LENGTH_LONG).show()
+                        return@runOnUiThread
+                    }
+                    val bytes = android.util.Base64.decode(base64Data, android.util.Base64.DEFAULT)
+                    val safeName = requestedName.substringAfterLast('/').substringAfterLast('\\\\')
+                        .replace(Regex("[\\\\/:*?\\"<>|]"), "_").take(120).ifBlank { "albion-video" }
+                    val extension = when {
+                        safeName.contains('.') -> ""
+                        mimeType.contains("mp4") -> ".mp4"
+                        mimeType.contains("webm") -> ".webm"
+                        mimeType.contains("jpeg") -> ".jpg"
+                        mimeType.contains("png") -> ".png"
+                        else -> ".bin"
+                    }
+                    val fileName = safeName + extension
+                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                        val values = android.content.ContentValues().apply {
+                            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mimeType.ifBlank { "application/octet-stream" })
+                            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                        }
+                        val uri = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                            ?: throw IllegalStateException("Не удалось создать файл")
+                        contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            ?: throw IllegalStateException("Не удалось записать файл")
+                    } else {
+                        val dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
+                            ?: throw IllegalStateException("Папка загрузок недоступна")
+                        dir.mkdirs()
+                        java.io.File(dir, fileName).writeBytes(bytes)
+                    }
+                    android.widget.Toast.makeText(this@MainActivity, "Сохранено в «Загрузки»: $fileName", android.widget.Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(this@MainActivity, "Ошибка сохранения: ${e.message ?: "ошибка"}", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         @JavascriptInterface fun setPlayer(id: String, name: String, server: String) {
             val prefs = getSharedPreferences("albion_killboard", MODE_PRIVATE)
             val changed = prefs.getString("player_id", null) != id || prefs.getString("server", "europe") != server
@@ -2200,6 +2243,67 @@ class MainActivity : Activity() {
         target.evaluateJavascript(css, null)
     }
 
+
+    private fun enqueueWebDownload(url: String?, userAgent: String?, contentDisposition: String?, mimeType: String?) {
+        if (url.isNullOrBlank()) return
+        try {
+            val uri = android.net.Uri.parse(url)
+            if (uri.scheme != "https" && uri.scheme != "http") {
+                android.widget.Toast.makeText(this, "Этот тип ссылки нужно сохранить через кнопку загрузки страницы", android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+            val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+                .replace(Regex("[\\\\/:*?\\"<>|]"), "_").take(120)
+            val request = android.app.DownloadManager.Request(uri).apply {
+                setTitle(fileName)
+                setDescription("Загрузка видео/файла")
+                setMimeType(mimeType)
+                setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(true)
+                addRequestHeader("User-Agent", userAgent ?: android.webkit.WebSettings.getDefaultUserAgent(this@MainActivity))
+                android.webkit.CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }?.let {
+                    addRequestHeader("Cookie", it)
+                }
+            }
+            val manager = getSystemService(DOWNLOAD_SERVICE) as android.app.DownloadManager
+            manager.enqueue(request)
+            android.widget.Toast.makeText(this, "Загрузка началась: $fileName", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "Не удалось начать загрузку: ${e.message ?: "ошибка"}", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun installBlobDownloadHandler(target: WebView) {
+        val script = """
+            (function(){
+              if(window.__albionBlobDownloadHook) return;
+              window.__albionBlobDownloadHook=true;
+              document.addEventListener('click',function(ev){
+                var a=ev.target && ev.target.closest ? ev.target.closest('a') : null;
+                if(!a) return;
+                var href=a.href || a.getAttribute('href') || '';
+                if(!/^blob:/i.test(href) || !(a.hasAttribute('download') || /download/i.test(a.textContent||''))) return;
+                ev.preventDefault(); ev.stopImmediatePropagation();
+                var name=a.getAttribute('download') || 'albion-video';
+                fetch(href).then(function(r){return r.blob();}).then(function(blob){
+                  var reader=new FileReader();
+                  reader.onload=function(){
+                    var data=String(reader.result||'').split(',')[1]||'';
+                    if(window.AlbionBridge && window.AlbionBridge.saveDownloadedBlob){
+                      window.AlbionBridge.saveDownloadedBlob(data,blob.type||'application/octet-stream',name);
+                    } else { alert('Сохранение недоступно: нет связи с Android.'); }
+                  };
+                  reader.onerror=function(){alert('Не удалось подготовить файл к сохранению.');};
+                  reader.readAsDataURL(blob);
+                }).catch(function(){alert('Не удалось получить видео для сохранения.');});
+              },true);
+            })();
+        """.trimIndent()
+        target.evaluateJavascript(script, null)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -2283,6 +2387,7 @@ class MainActivity : Activity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     if (view != null && url == "file:///android_asset/index.html") {
+                        installBlobDownloadHandler(view)
                         try {
                             val recipeData = assets.open("enchanted-recipes.json").bufferedReader().use { it.readText() }
                             view.evaluateJavascript("window.albionEnchantedRecipes = $recipeData;\n$enhancements", null)
@@ -2339,6 +2444,12 @@ class MainActivity : Activity() {
             dp(210), dp(46), Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ).apply { topMargin = dp(78) })
         setContentView(container)
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            enqueueWebDownload(url, userAgent, contentDisposition, mimeType)
+        }
+        googleSearchWebView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            enqueueWebDownload(url, userAgent, contentDisposition, mimeType)
+        }
         webView.addJavascriptInterface(AlbionBridge(), "AlbionBridge")
         webView.loadUrl("file:///android_asset/index.html")
     }
