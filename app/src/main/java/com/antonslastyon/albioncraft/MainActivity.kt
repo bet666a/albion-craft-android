@@ -1729,6 +1729,10 @@ class MainActivity : Activity() {
                                         <button id="adultSearchNow" style="flex:1;padding:16px;background:#d9ad55;color:#172033;font-weight:bold;font-size:18px">Поиск</button>
                                         <button id="adultLatestGif" style="flex:1;padding:16px;background:#3976a8;color:white;font-weight:bold;font-size:16px">Последняя GIF</button>
                                       </div>
+                                      <div style="display:flex;gap:8px;margin-top:8px">
+                                        <button id="adultFavoriteToggle" style="flex:1;padding:13px;background:#8b5cf6;color:white;font-weight:bold">♡ В избранное</button>
+                                        <button id="adultFavoritesOpen" style="flex:1;padding:13px;background:#334b68;color:white;font-weight:bold">Избранное (0)</button>
+                                      </div>
                                       <div id="adultStatus" style="margin:12px 0;color:#aab8cc">Confirm that you are 18 or older.</div>
                                       <div id="adultPrompt" style="padding:12px;background:#17243a;border-radius:10px;overflow-wrap:anywhere">Your search query will appear here.</div>
                                       <div style="display:flex;gap:10px;margin-top:10px">
@@ -1811,6 +1815,24 @@ class MainActivity : Activity() {
                                     $('adultBuba').onclick = () => { bubaMode=true; randomTagMode=false; $('adultSearchNow').click(); };
                                     $('adultRandomTag').onclick = () => { randomTagMode=true; bubaMode=false; $('adultSearchNow').click(); };
                                     $('adultLatestGif').onclick = () => { latestGifMode=true; bubaMode=false; randomTagMode=false; $('adultSearchNow').click(); };
+                                    const readFavorites=()=>{try{return JSON.parse(localStorage.getItem('albionFavoriteMedia')||'[]').filter(x=>x&&typeof x.url==='string');}catch(e){return[];}};
+                                    const writeFavorites=list=>{localStorage.setItem('albionFavoriteMedia',JSON.stringify(list));$('adultFavoritesOpen').textContent='Избранное ('+list.length+')';};
+                                    const refreshFavoriteButton=()=>{const list=readFavorites();$('adultFavoritesOpen').textContent='Избранное ('+list.length+')';const current=mediaCandidates[mediaIndex];$('adultFavoriteToggle').textContent=list.some(x=>x.url===current)?'♥ Убрать из избранного':'♡ В избранное';};
+                                    writeFavorites(readFavorites());
+                                    $('adultFavoriteToggle').onclick=()=>{
+                                      const url=mediaCandidates[mediaIndex];if(!url){$('adultStatus').textContent='Сначала открой ролик.';return;}
+                                      const list=readFavorites();const at=list.findIndex(x=>x.url===url);
+                                      if(at>=0){list.splice(at,1);$('adultStatus').textContent='Удалено из избранного.';}
+                                      else{list.unshift({url:url,addedAt:Date.now()});$('adultStatus').textContent='Добавлено в избранное.';}
+                                      writeFavorites(list);refreshFavoriteButton();
+                                    };
+                                    $('adultFavoritesOpen').onclick=()=>{
+                                      const list=readFavorites();
+                                      if(!list.length){$('adultStatus').textContent='Избранное пока пустое. Открой ролик и нажми «В избранное».';return;}
+                                      mediaCandidates=list.map(x=>x.url);$('adultPrompt').textContent='Избранное · '+list.length+' сохранённых роликов';
+                                      $('adultStatus').textContent='Твои сохранённые ролики. Листай кнопками выше.';
+                                      showCandidate(0);
+                                    };
                                     $('adultSearchNow').onclick = () => {
                                       if (!allowed) { $('adultGate').style.display='flex'; return; }
                                       let prompt;
@@ -1868,6 +1890,7 @@ class MainActivity : Activity() {
                                         }
                                         $('adultPrevious').disabled=mediaIndex<=0;
                                         $('adultNext').disabled=mediaIndex>=mediaCandidates.length-1;
+                                        if(typeof refreshFavoriteButton==='function')refreshFavoriteButton();
                                       };
                                       const navigateCandidate=(step)=>{
                                         const target=mediaIndex+step;
