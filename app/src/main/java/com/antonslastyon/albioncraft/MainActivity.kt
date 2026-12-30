@@ -233,65 +233,63 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    // AdultEmbed API: resolve a creator from the live performer taxonomy, then browse that creator's videos.
-    // If the input is not a performer name, fall back to full-text video search.
+    // Search directly through the documented video-search API; no performer pre-lookup.
     private fun startAdultEmbedApiSearch(query: String, requestId: Int) {
         Thread {
             try {
-                val raw = query.trim().take(160)
-                val userAgent = "AlbionCraftAndroid/1.3"
-                fun getJson(url: String): org.json.JSONObject {
+                val raw = query.trim().take(100)
+                val encoded = java.net.URLEncoder.encode(raw, "UTF-8")
+                val hosts = listOf("https://adultembed.com", "https://pornalizer.app")
+                var root: org.json.JSONObject? = null
+                var lastError = "No response"
+                for (host in hosts) {
+                    try {
+                        val url = host + "/api/v1/search?query=" + encoded +
+                            "&orientation=all&quality=all&sort=newest&page=1&per_page=40&lang=ru"
+                        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                        try {
+                            c.requestMethod = "GET"
+                            c.connectTimeout = 12000
+                            c.readTimeout = 20000
+                            c.instanceFollowRedirects = true
+                            c.setRequestProperty("Accept", "application/json")
+                            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
+                            c.setRequestProperty("Referer", "https://adultembed.com/")
+                            c.setRequestProperty("X-Site-URL", "https://github.com/bet666a/albion-craft-android")
+                            val code = c.responseCode
+                            val stream = if (code in 200..299) c.inputStream else c.errorStream
+                            val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                            if (code !in 200..299) throw IllegalStateException("HTTP " + code + ": " + body.take(180))
+                            val parsed = org.json.JSONObject(body)
+                            if (parsed.optJSONArray("results") == null) throw IllegalStateException("API response has no results")
+                            root = parsed
+                            break
+                        } finally { c.disconnect() }
+                    } catch (e: Exception) { lastError = e.message ?: "network error" }
+                }
+
+                // Fallback: classic browse endpoint, also documented by AdultEmbed.
+                if (root == null) {
+                    val url = "https://adultembed.com/api/database/browse/?orientation=all&sort=newest&page=1&page_size=40&search=" + encoded
                     val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                     try {
                         c.requestMethod = "GET"
-                        c.connectTimeout = 15000
-                        c.readTimeout = 25000
+                        c.connectTimeout = 12000
+                        c.readTimeout = 20000
+                        c.instanceFollowRedirects = true
                         c.setRequestProperty("Accept", "application/json")
-                        c.setRequestProperty("User-Agent", userAgent)
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36")
                         c.setRequestProperty("X-Site-URL", "https://github.com/bet666a/albion-craft-android")
                         val code = c.responseCode
                         val stream = if (code in 200..299) c.inputStream else c.errorStream
-                        val body = stream.bufferedReader().use { it.readText() }
-                        if (code !in 200..299) throw IllegalStateException("AdultEmbed HTTP " + code + ": " + body.take(220))
-                        return org.json.JSONObject(body)
+                        val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                        if (code !in 200..299) throw IllegalStateException("Classic API HTTP " + code + ": " + body.take(180) + " · v1: " + lastError)
+                        root = org.json.JSONObject(body)
                     } finally { c.disconnect() }
                 }
 
-                var performerName = ""
-                var performerSlug = ""
-                var videosRoot: org.json.JSONObject? = null
-
-                if (raw.isNotBlank()) {
-                    val encodedName = java.net.URLEncoder.encode(raw, "UTF-8")
-                    val performersRoot = getJson("https://adultembed.com/api/taxonomy/performers/?search=" + encodedName + "&per_page=30&ordering=popular")
-                    val performers = performersRoot.optJSONArray("results") ?: org.json.JSONArray()
-                    val normalized = raw.lowercase().replace(Regex("[^a-z0-9]+"), "")
-                    var chosen: org.json.JSONObject? = null
-                    for (i in 0 until performers.length()) {
-                        val p = performers.optJSONObject(i) ?: continue
-                        val name = p.optString("name").trim()
-                        val slug = p.optString("slug").trim()
-                        if (slug.isBlank()) continue
-                        val key = name.lowercase().replace(Regex("[^a-z0-9]+"), "")
-                        if (key == normalized) { chosen = p; break }
-                        if (chosen == null) chosen = p
-                    }
-                    if (chosen != null) {
-                        performerName = chosen.optString("name").ifBlank { raw }
-                        performerSlug = chosen.optString("slug")
-                        videosRoot = getJson("https://adultembed.com/api/database/browse/?orientation=all&sort=newest&page=1&page_size=40&performers=" +
-                            java.net.URLEncoder.encode(performerSlug, "UTF-8"))
-                    }
-                }
-
-                if (videosRoot == null) {
-                    val encodedQuery = java.net.URLEncoder.encode(raw, "UTF-8")
-                    val searchParam = if (raw.isBlank()) "" else "&search=" + encodedQuery
-                    videosRoot = getJson("https://adultembed.com/api/database/browse/?orientation=all&sort=newest&page=1&page_size=40" + searchParam)
-                }
-
-                val root = videosRoot ?: throw IllegalStateException("AdultEmbed returned no response")
-                val source = root.optJSONArray("results") ?: org.json.JSONArray()
+                val data = root ?: throw IllegalStateException(lastError)
+                val source = data.optJSONArray("results") ?: org.json.JSONArray()
                 val cards = org.json.JSONArray()
                 val seen = hashSetOf<String>()
                 for (i in 0 until source.length()) {
@@ -299,25 +297,24 @@ class MainActivity : Activity() {
                     val id = item.optString("id").trim()
                     val title = item.optString("title").trim()
                     if (id.isBlank() || title.isBlank() || !seen.add(id)) continue
-                    val metadata = (title + " " + item.optString("description")).lowercase()
-                    if (listOf("underage", "schoolgirl", "rape", "non-consensual", "drugged", "passed out", "incest").any { metadata.contains(it) }) continue
-                    val thumb = item.optString("thumbnail").trim()
-                    cards.put(org.json.JSONObject()
-                        .put("id", id)
-                        .put("title", title)
-                        .put("duration", item.optString("duration"))
-                        .put("thumbnail", if (thumb.startsWith("https://")) thumb else "")
-                        .put("player", "https://adultembed.com/player/embed/" + id + "/"))
+                    val thumb = item.optString("thumbnail").ifBlank { item.optString("poster") }.trim()
+                    val embed = item.optJSONObject("embed")
+                    val player = embed?.optString("url")?.takeIf { it.startsWith("https://") }
+                        ?: "https://adultembed.com/player/embed/" + id + "/"
+                    val duration = item.optString("duration").ifBlank {
+                        val seconds = item.optInt("duration_seconds", 0)
+                        if (seconds > 0) "%d:%02d".format(java.util.Locale.US, seconds / 60, seconds % 60) else ""
+                    }
+                    cards.put(org.json.JSONObject().put("id", id).put("title", title)
+                        .put("duration", duration).put("thumbnail", if (thumb.startsWith("https://")) thumb else "")
+                        .put("player", player))
                 }
 
                 runOnUiThread {
                     if (requestId != activeGoogleSearchRequest || !::webView.isInitialized) return@runOnUiThread
                     sendGoogleImageResult("", requestId)
-                    val count = root.optInt("count", cards.length())
-                    val statusText = if (performerSlug.isNotBlank())
-                        "AdultEmbed · исполнитель: " + performerName + " · найдено " + count + " · загружено " + cards.length()
-                    else
-                        "AdultEmbed · найдено " + count + " · загружено " + cards.length()
+                    val total = data.optInt("total", data.optInt("count", cards.length()))
+                    val statusText = "AdultEmbed · " + raw + " · всего: " + total + " · на странице: " + cards.length()
                     val payload = org.json.JSONObject().put("results", cards).toString()
                     val safePayload = org.json.JSONObject.quote(payload)
                     val safeStatus = org.json.JSONObject.quote(statusText)
@@ -332,21 +329,19 @@ class MainActivity : Activity() {
                           const data=JSON.parse($safePayload);
                           data.results.forEach(v=>{
                             const card=document.createElement('article');
-                            card.style.cssText='min-width:0;padding:9px;border:1px solid #d34eae;border-radius:14px;background:rgba(15,7,23,.92);color:#fff;';
+                            card.style.cssText='min-width:0;padding:9px;border:1px solid #d34eae;border-radius:14px;background:rgba(15,7,23,.96);color:#fff;';
                             if(v.thumbnail){const img=document.createElement('img');img.src=v.thumbnail;img.alt='';img.loading='lazy';img.style.cssText='width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:9px;';card.appendChild(img);}
                             const title=document.createElement('div');title.textContent=v.title;title.style.cssText='font-size:14px;line-height:1.35;margin:8px 0;';card.appendChild(title);
                             if(v.duration){const dur=document.createElement('div');dur.textContent=v.duration;dur.style.cssText='font-size:12px;opacity:.75;margin-bottom:7px;';card.appendChild(dur);}
                             const btn=document.createElement('button');btn.type='button';btn.textContent='▶ Смотреть';btn.style.cssText='width:100%;padding:10px;border-radius:10px;border:1px solid #f45bc7;background:#a71980;color:white;font-weight:700;';
                             btn.addEventListener('click',()=>{
-                              let frame=card.querySelector('iframe');if(frame){frame.src=v.player;return;}
-                              frame=document.createElement('iframe');frame.src=v.player;frame.title=v.title;frame.allow='autoplay; fullscreen; encrypted-media';frame.allowFullscreen=true;
-                              frame.referrerPolicy='strict-origin-when-cross-origin';
-                              frame.style.cssText='display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:9px;margin-top:8px;';
-                              card.appendChild(frame);btn.textContent='↻ Перезагрузить';
+                              let frame=card.querySelector('iframe');
+                              if(!frame){frame=document.createElement('iframe');frame.title=v.title;frame.allow='autoplay; fullscreen; encrypted-media';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';frame.style.cssText='display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:9px;margin-top:8px;';card.appendChild(frame);}
+                              frame.src=v.player;btn.textContent='↻ Перезагрузить';
                             });
                             card.appendChild(btn);box.appendChild(card);
                           });
-                          if(!data.results.length){const empty=document.createElement('div');empty.textContent='Ничего не найдено. Попробуй другое имя исполнителя или поисковый запрос.';empty.style.cssText='padding:14px;color:#ffd5f2;';box.appendChild(empty);}
+                          if(!data.results.length){const empty=document.createElement('div');empty.textContent='По этому запросу видео не найдено. Попробуй другое название или имя исполнителя.';empty.style.cssText='padding:14px;color:#ffd5f2;';box.appendChild(empty);}
                         })();
                     """.trimIndent()
                     webView.evaluateJavascript(script, null)
@@ -355,7 +350,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (requestId == activeGoogleSearchRequest && ::webView.isInitialized) {
                         sendGoogleImageResult("", requestId)
-                        val msg = "AdultEmbed API: " + (e.message ?: "ошибка сети")
+                        val msg = "AdultEmbed: " + (e.message ?: "network error")
                         webView.evaluateJavascript("document.getElementById('adultStatus') && (document.getElementById('adultStatus').textContent=" +
                             org.json.JSONObject.quote(msg) + ")", null)
                     }
