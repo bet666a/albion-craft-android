@@ -554,19 +554,32 @@ class MainActivity : Activity() {
         // Keep adult favorites in native app storage so they survive WebView reloads,
         // app restarts, and changes to the WebView's file:// origin.
         @JavascriptInterface fun loadAdultFavorites(): String {
-            return getSharedPreferences("albion_adult_media", MODE_PRIVATE)
-                .getString("favorites_v1", "[]") ?: "[]"
+            return synchronized(this@MainActivity) {
+                try {
+                    val file = java.io.File(filesDir, "albion_adult_favorites.json")
+                    val stored = if (file.exists()) file.readText(Charsets.UTF_8) else
+                        getSharedPreferences("albion_adult_media", MODE_PRIVATE).getString("favorites_v1", "[]") ?: "[]"
+                    org.json.JSONArray(stored).toString()
+                } catch (_: Exception) { "[]" }
+            }
         }
 
         @JavascriptInterface fun saveAdultFavorites(json: String) {
-            val safeJson = try {
-                val parsed = org.json.JSONArray(json)
-                parsed.toString()
-            } catch (_: Exception) {
-                "[]"
+            val safeJson = try { org.json.JSONArray(json).toString() } catch (_: Exception) { return }
+            synchronized(this@MainActivity) {
+                try {
+                    val target = java.io.File(filesDir, "albion_adult_favorites.json")
+                    val temp = java.io.File(filesDir, "albion_adult_favorites.tmp")
+                    temp.writeText(safeJson, Charsets.UTF_8)
+                    if (target.exists()) target.delete()
+                    if (!temp.renameTo(target)) {
+                        target.writeText(safeJson, Charsets.UTF_8)
+                        temp.delete()
+                    }
+                    getSharedPreferences("albion_adult_media", MODE_PRIVATE)
+                        .edit().putString("favorites_v1", safeJson).commit()
+                } catch (_: Exception) { }
             }
-            getSharedPreferences("albion_adult_media", MODE_PRIVATE)
-                .edit().putString("favorites_v1", safeJson).apply()
         }
 
         @JavascriptInterface fun searchGoogleImage(query: String, mediaType: String, requestId: Int) {
@@ -1727,7 +1740,7 @@ class MainActivity : Activity() {
                                         const theme = document.createElement('style');
                                         theme.id = 'albionAdultThemeStyle';
                                         theme.textContent = `
-                                          #albionRandomImagePage {font-family:system-ui,-apple-system,sans-serif!important;position:relative;overflow:hidden;background-image:radial-gradient(ellipse at 15% 8%,rgba(255,73,174,.20),transparent 34%),radial-gradient(ellipse at 88% 18%,rgba(145,72,255,.20),transparent 38%),linear-gradient(145deg,rgba(12,7,23,.94),rgba(43,12,40,.94)),url('https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200');background-size:cover;background-position:center;background-attachment:scroll}
+                                          #albionRandomImagePage {font-family:system-ui,-apple-system,sans-serif!important;position:relative;overflow:hidden;background-image:radial-gradient(ellipse at 15% 8%,rgba(255,73,174,.22),transparent 34%),radial-gradient(ellipse at 88% 18%,rgba(145,72,255,.24),transparent 38%),linear-gradient(145deg,rgba(12,7,23,.88),rgba(43,12,40,.88)),url('https://images.unsplash.com/photo-1578632767115-351597cf2477?w=1200');background-size:cover;background-position:center;background-attachment:scroll}
                                           #albionRandomImagePage:before {content:'✦  ANIME 18+  ✦';display:block;text-align:center;padding:9px;margin:-18px -18px 16px;background:linear-gradient(90deg,rgba(80,18,67,.88),rgba(30,13,53,.92),rgba(80,18,67,.88));color:#ff9bd5;font-size:11px;letter-spacing:5px;text-shadow:0 0 12px #f0a}
                                           #albionRandomImagePage:after {content:'♡';position:absolute;right:14px;top:48px;font-size:56px;color:rgba(255,105,180,.12);pointer-events:none}
                                           #albionRandomImagePage h2 {color:#ff8acb!important;text-shadow:0 0 16px rgba(236,72,153,.45);letter-spacing:.3px}
